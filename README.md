@@ -18,7 +18,7 @@ FeedViewer is a lightweight RSS/Atom feed reader built using [Photino](https://w
 
 ### Prerequisites
 
-[.Net 8.0 SDK](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0) (or newer)
+[.Net 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (or newer)
 
 ### Installation
 
