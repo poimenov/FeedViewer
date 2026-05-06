@@ -54,6 +54,10 @@ module Types =
         member store.IsMenuOpen = store.CreateCVal(nameof store.IsMenuOpen, true)
         member store.IsSettingsOpen = store.CreateCVal(nameof store.IsSettingsOpen, false)
         member store.Theme = store.CreateCVal(nameof store.Theme, DesignThemeModes.Light)
+
+        member store.AccentColor =
+            store.CreateCVal(nameof store.AccentColor, OfficeColor.Default)
+
         member store.LeftPaneWidth = store.CreateCVal(nameof store.LeftPaneWidth, 350)
 
         member store.ExpandedNavGroupCount =
@@ -336,7 +340,8 @@ module Types =
 
     type MyCheckBox with
         static member Create
-            (value: bool, title: string, checkedIcon: Icon, unCheckedIcon: Icon, onValueChanged: (bool -> unit)) =
+            (value: bool, title: string, checkedIcon: Icon, unCheckedIcon: Icon, onValueChanged: (bool -> unit))
+            =
             html.blazor<MyCheckBox> (
                 ComponentAttrBuilder<MyCheckBox>()
                     .Add((fun x -> x.Value), value)

@@ -43,7 +43,7 @@
         <value>No Items</value>
     </data> 
     <data name="GitHub" xml:space="preserve">
-        <value>FeedViewer Source On GitHub</value>
+        <value>Source On GitHub</value>
     </data>
     <data name="Settings" xml:space="preserve">
         <value>Settings</value>
@@ -65,7 +65,10 @@
     </data> 
     <data name="SwitchToDarkMode" xml:space="preserve">
         <value>Switch To Dark Mode</value>
-    </data> 
+    </data>
+    <data name="AccentColor" xml:space="preserve">
+        <value>Accent Color</value>
+    </data>     
     <data name="OrganizeFeeds" xml:space="preserve">
         <value>Organize Feeds</value>
     </data>      

@@ -6,6 +6,7 @@ module App =
     open Microsoft.AspNetCore.Components.Web
     open Microsoft.Extensions.Options
     open Microsoft.FluentUI.AspNetCore.Components
+    open Microsoft.FluentUI.AspNetCore.Components.Extensions
     open Microsoft.JSInterop
     open Fun.Blazor
     open Fun.Blazor.Router
@@ -36,32 +37,32 @@ module App =
                             Typo Typography.H2
                             Color Color.Fill
                             style' "cursor: default;"
-                            title' $"v{typeof<AppSettings>.Assembly.GetName().Version}"                            
+                            title' $"v{typeof<AppSettings>.Assembly.GetName().Version}"
                             AppSettings.ApplicationName
                         }
 
                         FluentSpacer''
 
-                        FluentButton'' {
-                            Appearance Appearance.Accent
-                            IconStart(Github())
-                            title' (string (services.Localizer["GitHub"]))
-
-                            OnClick(fun _ ->
-                                services.LinkOpeningService.OpenUrl "https://github.com/poimenov/FeedViewer")
-                        }
-
                         adapt {
                             let! isOpen = store.IsSettingsOpen.WithSetter()
+                            let! theme = store.Theme
+                            let! accentColor = store.AccentColor
 
                             FluentDesignTheme'' {
                                 StorageName "theme"
-                                Mode store.Theme.Value
-                                OfficeColor options.Value.AccentColor
+                                Mode theme
+                                OfficeColor accentColor
 
                                 OnLoaded(fun args ->
                                     if args.IsDark then
-                                        store.Theme.Publish DesignThemeModes.Dark)
+                                        store.Theme.Publish DesignThemeModes.Dark
+
+                                    store.AccentColor.Publish(
+                                        if args.OfficeColor.HasValue then
+                                            args.OfficeColor.Value
+                                        else
+                                            OfficeColor.Default
+                                    ))
                             }
 
                             FluentButton'' {
@@ -88,16 +89,11 @@ module App =
                                         if folder.Any() then
                                             Path.Combine(folder.First(), "FeedViewer.opml") |> exportImport.Export)
 
-                                    string (services.Localizer["Export"])
+                                    services.Localizer["Export"]
 
-                                    span {
+                                    FluentIcon'' {
                                         slot' "start"
-
-                                        FluentIcon'' {
-                                            slot' "start"
-                                            color Color.Neutral
-                                            Value(Icons.Regular.Size20.ArrowExport())
-                                        }
+                                        Value(Icons.Regular.Size20.ArrowExport())
                                     }
                                 }
 
@@ -125,56 +121,94 @@ module App =
                                             (fun _ -> ())
                                         ))
 
-                                    string (services.Localizer["Import"])
+                                    services.Localizer["Import"]
 
-                                    span {
+                                    FluentIcon'' {
                                         slot' "start"
-
-                                        FluentIcon'' {
-                                            slot' "start"
-                                            color Color.Neutral
-                                            Value(Icons.Regular.Size20.ArrowImport())
-                                        }
+                                        Value(Icons.Regular.Size20.ArrowImport())
                                     }
                                 }
 
                                 FluentMenuItem'' {
                                     OnClick(fun _ ->
                                         store.Theme.Publish(
-                                            if store.Theme.Value = DesignThemeModes.Dark then
+                                            if theme = DesignThemeModes.Dark then
                                                 DesignThemeModes.Light
                                             else
                                                 DesignThemeModes.Dark
                                         ))
 
-                                    if store.Theme.Value = DesignThemeModes.Dark then
-                                        string (services.Localizer["SwitchToLightMode"])
+                                    if theme = DesignThemeModes.Dark then
+                                        services.Localizer["SwitchToLightMode"]
                                     else
-                                        string (services.Localizer["SwitchToDarkMode"])
+                                        services.Localizer["SwitchToDarkMode"]
 
-                                    span {
+                                    FluentIcon'' {
                                         slot' "start"
 
-                                        FluentIcon'' {
-                                            slot' "start"
-                                            color Color.Neutral
-                                            Value(Icons.Regular.Size20.DarkTheme())
-                                        }
+                                        Value(
+                                            if theme = DesignThemeModes.Dark then
+                                                Icons.Regular.Size20.WeatherSunny() :> Icon
+                                            else
+                                                Icons.Regular.Size20.WeatherMoon() :> Icon
+                                        )
                                     }
+                                }
+
+                                let colors = System.Enum.GetValues<OfficeColor>()
+
+                                let getCustomColor (color: OfficeColor) : string =
+                                    match color with
+                                    | OfficeColor.Default -> "#036ac4"
+                                    | c -> c.ToAttributeValue()
+
+                                FluentMenuItem'' {
+                                    MenuItems(
+                                        fragment {
+                                            for c in colors do
+                                                FluentMenuItem'' {
+                                                    OnClick(fun _ -> store.AccentColor.Publish c)
+                                                    Checked(c = accentColor)
+
+                                                    FluentIcon'' {
+                                                        slot' "start"
+                                                        Value(Icons.Filled.Size20.RectangleLandscape())
+                                                        Color Color.Custom
+                                                        CustomColor(getCustomColor c)
+                                                    }
+
+                                                    c.GetDisplayName()
+                                                }
+                                        }
+                                    )
+
+                                    FluentIcon'' {
+                                        slot' "start"
+                                        Value(Icons.Regular.Size20.Color())
+                                    }
+
+                                    services.Localizer["AccentColor"]
                                 }
 
                                 FluentMenuItem'' {
                                     OnClick(fun _ -> services.Navigation.NavigateTo "/feeds")
-                                    string (services.Localizer["OrganizeFeeds"])
+                                    services.Localizer["OrganizeFeeds"]
 
-                                    span {
+                                    FluentIcon'' {
                                         slot' "start"
+                                        Value(Icons.Regular.Size20.AppsListDetail())
+                                    }
+                                }
 
-                                        FluentIcon'' {
-                                            slot' "start"
-                                            color Color.Neutral
-                                            Value(Icons.Regular.Size20.AppsListDetail())
-                                        }
+                                FluentMenuItem'' {
+                                    OnClick(fun _ ->
+                                        services.LinkOpeningService.OpenUrl "https://github.com/poimenov/FeedViewer")
+
+                                    services.Localizer["GitHub"]
+
+                                    FluentIcon'' {
+                                        slot' "start"
+                                        Value(Github())
                                     }
                                 }
                             }
@@ -232,6 +266,7 @@ module App =
 
             FluentToastProvider''
             FluentDialogProvider''
+            FluentMenuProvider''
             FluentDesignTheme'' { StorageName "theme" }
 
             FluentLayout'' {

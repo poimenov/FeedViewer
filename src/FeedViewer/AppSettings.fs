@@ -44,6 +44,5 @@ type public AppSettings() =
 
     member val WindowWidth: int = 1024 with get, set
     member val WindowHeight: int = 768 with get, set
-    member val AccentColor: OfficeColor = OfficeColor.Windows with get, set
     member val CultureName: string = "en-US" with get, set
     member val DefaultLimit: int = 50 with get, set

@@ -43,7 +43,7 @@
         <value>Нет Элементов</value>
     </data>  
     <data name="GitHub" xml:space="preserve">
-        <value>Исходный Код На GitHub</value>
+        <value>Исходный Код</value>
     </data>
     <data name="Settings" xml:space="preserve">
         <value>Настройки</value>
@@ -66,6 +66,9 @@
     <data name="SwitchToDarkMode" xml:space="preserve">
         <value>Переключиться В Тёмный Режим</value>
     </data> 
+    <data name="AccentColor" xml:space="preserve">
+        <value>Цвет Акцента</value>
+    </data>     
     <data name="OrganizeFeeds" xml:space="preserve">
         <value>Организовать Каналы</value>
     </data> 
