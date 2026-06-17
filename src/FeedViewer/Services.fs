@@ -506,7 +506,9 @@ type ChannelReader
                             if String.IsNullOrEmpty feed.ImageUrl then
                                 None
                             else
-                                Some(Uri feed.ImageUrl)
+                                match Uri.TryCreate(feed.ImageUrl, UriKind.Absolute) with
+                                | true, uri -> Some uri
+                                | false, _ -> None
 
                         let siteLink =
                             let sLink =

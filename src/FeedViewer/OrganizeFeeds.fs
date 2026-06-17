@@ -170,7 +170,7 @@ module OrganizeFeeds =
                                                             if folder.Name <> group.Name then
                                                                 not (dataAccess.ChannelsGroups.Exists folder.Name)
                                                             else
-                                                                true                                                        
+                                                                true
 
                                                         if shouldUpdate then
                                                             dataAccess.ChannelsGroups.Update folder |> ignore
@@ -307,11 +307,10 @@ module OrganizeFeeds =
                             FluentGridItem'' {
                                 xs 12
 
-                                div {
+                                FluentCard'' {
                                     class' "card"
 
                                     FluentDataGrid'' {
-                                        style' "margin-right: 10px;"
                                         Items feeds
                                         GenerateHeader GenerateHeaderOption.None
                                         EmptyContent(string (services.Localizer["NoFeeds"]))
@@ -334,7 +333,7 @@ module OrganizeFeeds =
                                         }
 
                                         TemplateColumn'' {
-                                            width "50px"
+                                            width "70px"
 
                                             ChildContent(fun (c: Channel) ->
                                                 span { dataAccess.Channels.GetChannelUnreadCount(c.Id) })
@@ -350,10 +349,12 @@ module OrganizeFeeds =
                                         }
 
                                         TemplateColumn'' {
-                                            width "170px"
+                                            width "120px"
 
                                             ChildContent(fun (c: Channel) ->
-                                                FluentButton'' {
+                                                FluentAnchor'' {
+                                                    Href "#"
+                                                    Appearance Appearance.Hypertext
                                                     IconStart(Icons.Regular.Size20.Edit())
 
                                                     OnClick(fun _ ->
@@ -410,10 +411,12 @@ module OrganizeFeeds =
                                         }
 
                                         TemplateColumn'' {
-                                            width "140px"
+                                            width "130px"
 
                                             ChildContent(fun (c: Channel) ->
-                                                FluentButton'' {
+                                                FluentAnchor'' {
+                                                    Href "#"
+                                                    Appearance Appearance.Hypertext
                                                     IconStart(Icons.Regular.Size20.Delete())
 
                                                     OnClick(fun _ ->

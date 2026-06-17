@@ -191,3 +191,8 @@ fluent-menu-item > fluent-menu {
     max-height: 300px;
     overflow: auto;
 }
+
+.card {
+    max-height: calc(100dvh - 240px);
+    overflow-y: auto;
+}
