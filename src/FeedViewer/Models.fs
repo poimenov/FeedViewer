@@ -72,18 +72,27 @@ type ChannelItem
     member val IsReadLater = isReadLater with get, set
     member val Categories = categories with get, set
 
+module TextUtilities =
+    open System
+
+    let toPlainText (text: string) =
+        if String.IsNullOrWhiteSpace text then
+            String.Empty
+        else
+            let decoded = HttpUtility.HtmlDecode text
+            let mutable previous = ""
+            let mutable current = decoded.Replace('\u00a0', ' ')
+
+            while current <> previous do
+                previous <- current
+                current <- Regex.Replace(current, @"<[^>]+>|&nbsp;", "").Trim()
+
+            current
+
 [<Extension>]
 type ChannelItemExtensions =
     [<Extension>]
     static member DescriptionText(this: ChannelItem) =
-        let text =
-            HttpUtility.HtmlDecode(this.Description |> Option.defaultValue this.Title)
-
-        let mutable prevHtml = ""
-        let mutable currentHtml = text
-
-        while currentHtml <> prevHtml do
-            prevHtml <- currentHtml
-            currentHtml <- Regex.Replace(currentHtml, @"<[^>]+>|&nbsp;", "").Trim()
-
-        currentHtml.Substring(0, min currentHtml.Length 200)
+        let text = this.Description |> Option.defaultValue this.Title
+        let plainText = TextUtilities.toPlainText text
+        plainText.Substring(0, min plainText.Length 200)

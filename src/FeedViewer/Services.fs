@@ -55,6 +55,19 @@ type ProcessService(logger: ILogger<IProcessService>) =
             with ex ->
                 logger.LogError(ex, $"Error running process: {command} {arguments}")
 
+module IconUtilities =
+    let getExtension (fileBytes: byte array) =
+        if fileBytes.Length >= 4 then
+            if fileBytes[0] = 0xFFuy && fileBytes[1] = 0xD8uy then Some ".jpg"
+            elif fileBytes[0] = 0x89uy && fileBytes[1] = 0x50uy && fileBytes[2] = 0x4Euy && fileBytes[3] = 0x47uy then Some ".png"
+            elif fileBytes[0] = 0x47uy && fileBytes[1] = 0x49uy && fileBytes[2] = 0x46uy then Some ".gif"
+            elif fileBytes[0] = 0x00uy && fileBytes[1] = 0x00uy && fileBytes[2] = 0x01uy && fileBytes[3] = 0x00uy then Some ".ico"
+            elif fileBytes[0] = 0x42uy && fileBytes[1] = 0x4Duy then Some ".bmp"
+            elif fileBytes[0] = 0x57uy && fileBytes[1] = 0x45uy && fileBytes[2] = 0x42uy && fileBytes[3] = 0x50uy then Some ".webp"
+            else None
+        else
+            None
+
 type ILinkOpeningService =
     abstract member OpenUrl: url: string -> unit
 
@@ -364,40 +377,7 @@ type IconDownloader(http: IHttpHandler, logger: ILogger<IconDownloader>) =
             }
 
         member this.GetIconExtension(fileBytes: byte array) : string option =
-            let jpegMagic = [| 0xFFuy; 0xD8uy |]
-            let pngMagic = [| 0x89uy; 0x50uy; 0x4Euy; 0x47uy |]
-            let gifMagic = [| 0x47uy; 0x49uy; 0x46uy; 0x38uy |]
-            let icoMagic = [| 0x00uy; 0x00uy; 0x01uy; 0x00uy |]
-            let bmpMagic = [| 0x42uy; 0x4Duy |]
-            let webpMagic = [| 0x57uy; 0x45uy; 0x42uy; 0x50uy |]
-
-            if fileBytes.Length >= 4 then
-                if fileBytes.[0] = jpegMagic.[0] && fileBytes.[1] = jpegMagic.[1] then
-                    Some(".jpg")
-                elif fileBytes.[0] = pngMagic.[0] && fileBytes.[1] = pngMagic.[1] then
-                    Some(".png")
-                elif fileBytes.[0] = gifMagic.[0] && fileBytes.[1] = gifMagic.[1] then
-                    Some(".gif")
-                elif
-                    fileBytes.[0] = icoMagic.[0]
-                    && fileBytes.[1] = icoMagic.[1]
-                    && fileBytes.[2] = icoMagic.[2]
-                    && fileBytes.[3] = icoMagic.[3]
-                then
-                    Some(".ico")
-                elif fileBytes.[0] = bmpMagic.[0] && fileBytes.[1] = bmpMagic.[1] then
-                    Some(".bmp")
-                elif
-                    fileBytes.[0] = webpMagic.[0]
-                    && fileBytes.[1] = webpMagic.[1]
-                    && fileBytes.[2] = webpMagic.[2]
-                    && fileBytes.[3] = webpMagic.[3]
-                then
-                    Some(".webp")
-                else
-                    None
-            else
-                None
+            IconUtilities.getExtension fileBytes
 
         member this.SaveIconAsync
             (iconName: string, url: string, host: Uri option, iconsDirectoryPath: string)
