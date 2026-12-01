@@ -1,4 +1,4 @@
-namespace FeedViewer.Application
+namespace FeedViewer.UI.Pages
 
 module Navmenu =
     open System
@@ -6,7 +6,11 @@ module Navmenu =
     open Microsoft.AspNetCore.Components.Routing
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
-    open FeedViewer
+    open FeedViewer.Domain.Models
+    open FeedViewer.Data
+    open FeedViewer.Infrastructure
+    open FeedViewer.Application.Types
+    open FeedViewer.Application
 
     let getIconPath (channel: Channel option) =
         match channel with
@@ -39,7 +43,7 @@ module Navmenu =
                 c.Title
             })
 
-    let main =
+    let createNavigationMenu =
         html.injectWithNoKey
             (fun (store: IShareStore, hook: IComponentHook, dataAccess: IDataAccess, services: IServices) ->
                 hook.AddInitializedTask(fun () ->
@@ -47,15 +51,7 @@ module Navmenu =
                         Async.StartWithContinuations(
                             services.ChannelReader.ReadAllChannelsAsync(),
                             (fun _ ->
-                                match store.CurrentChannelId.Value with
-                                | AllUnread -> services.Navigation.NavigateTo "/channel/all"
-                                | ReadLater -> services.Navigation.NavigateTo "/channel/readlater"
-                                | Starred -> services.Navigation.NavigateTo "/channel/starred"
-                                | RecentlyRead -> services.Navigation.NavigateTo "/channel/recentlyread"
-                                | ByGroupId groupId -> services.Navigation.NavigateTo $"/group/{groupId}"
-                                | ByChannelId channelId -> services.Navigation.NavigateTo $"/channel/{channelId}"
-                                | ByCategoryId categoryId -> services.Navigation.NavigateTo $"/category/{categoryId}"
-                                | BySearchString txt -> services.Navigation.NavigateTo $"/search/{txt}"),
+                                services.Navigation.NavigateTo(PageUtilities.getChannelIdRoute store.CurrentChannelId.Value)),
                             (fun ex ->
                                 services.ToastService.ShowError ex.Message
                                 services.Navigation.NavigateTo "/channel/all"),

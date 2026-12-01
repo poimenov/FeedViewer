@@ -1,5 +1,5 @@
 [<AutoOpen>]
-module FeedViewer.Services
+module FeedViewer.Infrastructure.Services
 
 open System
 open System.Diagnostics
@@ -14,6 +14,8 @@ open CodeHollow.FeedReader
 open Microsoft.FluentUI.AspNetCore.Components
 open Microsoft.AspNetCore.Components
 open Microsoft.Extensions.Localization
+open FeedViewer.Domain.Models
+open FeedViewer.Data.DataAccess
 
 type Platform =
     | Windows

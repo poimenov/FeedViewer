@@ -11,9 +11,12 @@ open Microsoft.FluentUI.AspNetCore.Components
 open log4net.Config
 open Photino.Blazor
 open FeedViewer.Application
-open FeedViewer.Services
-open FeedViewer.DataAccess
-open FeedViewer.AppSettings
+open FeedViewer.Application.Types
+open FeedViewer.Infrastructure
+open FeedViewer.Infrastructure.Services
+open FeedViewer.Infrastructure.AppSettings
+open FeedViewer.Data
+open FeedViewer.UI.App
 
 [<STAThread>]
 [<EntryPoint>]
@@ -56,6 +59,11 @@ let main args =
     builder.Services.AddTransient<IIconDownloader, IconDownloader>() |> ignore
     builder.Services.AddTransient<IChannelReader, ChannelReader>() |> ignore
     builder.Services.AddTransient<IServices, Services>() |> ignore
+    builder.Services.AddScoped(
+        typeof<FeedViewer.Application.Types.IChannelItemActionHandler>,
+        typeof<ChannelItemActionHandler>
+    )
+    |> ignore
 
     builder.Services.AddSingleton<IExportImportService, ExportImportService>()
     |> ignore
@@ -64,7 +72,7 @@ let main args =
 
     application.Services.GetRequiredService<IDataBase>().CreateDatabaseIfNotExists()
 
-    application.RootComponents.AddFunBlazor("#app", App.main) |> ignore
+    application.RootComponents.AddFunBlazor("#app", FeedViewer.UI.App.main) |> ignore
     AppDomain.CurrentDomain.SetData("DataDirectory", AppSettings.AppDataPath)
     Environment.SetEnvironmentVariable(DATA_DIRECTORY, AppSettings.AppDataPath)
     FileInfo AppSettings.LogConfigPath |> XmlConfigurator.Configure |> ignore

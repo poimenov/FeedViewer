@@ -8,19 +8,22 @@
     <ApplicationIcon>wwwroot/favicon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="AppSettings.fs" />
-    <Compile Include="FeedExtensions.fs" />
-    <Compile Include="Models.fs" />
+    <Compile Include="Infrastructure\AppSettings.fs" />
+    <Compile Include="Domain\FeedExtensions.fs" />
+    <Compile Include="Domain\Models.fs" />
     <EmbeddedResource Include="CreateDatabase.sql" />
-    <Compile Include="DataAccess.fs" />
-    <Compile Include="Services.fs" />
-    <Compile Include="DIExtensions.fs" />
-    <Compile Include="Types.fs" />
-    <Compile Include="Navmenu.fs" />
-    <Compile Include="ContentPage.fs" />
-    <Compile Include="OrganizeFeeds.fs" />
-    <Compile Include="App.fs" />
-    <Compile Include="Program.fs" />
+    <Compile Include="Data\DataAccess.fs" />
+    <Compile Include="Infrastructure\Services.fs" />
+    <Compile Include="Infrastructure\DIExtensions.fs" />
+    <Compile Include="Application\Types.fs" />
+    <Compile Include="Application\PageUtilities.fs" />
+    <Compile Include="UI\Components\UiComponents.fs" />
+    <Compile Include="UI\Dialogs\Dialogs.fs" />
+    <Compile Include="UI\Pages\Navmenu.fs" />
+    <Compile Include="UI\Pages\ContentPage.fs" />
+    <Compile Include="UI\Pages\OrganizeFeeds.fs" />
+    <Compile Include="UI\App.fs" />
+    <Compile Include="Bootstrap\Program.fs" />
     <Content Update="log4net.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

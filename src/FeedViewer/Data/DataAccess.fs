@@ -1,5 +1,5 @@
 [<AutoOpen>]
-module FeedViewer.DataAccess
+module FeedViewer.Data.DataAccess
 
 open System
 open System.Data
@@ -8,8 +8,8 @@ open System.IO
 open Microsoft.Data.Sqlite
 open Microsoft.Extensions.Logging
 open Donald
-open FeedViewer.AppSettings
-open FeedViewer.Models
+open FeedViewer.Infrastructure.AppSettings
+open FeedViewer.Domain.Models
 
 let getNullableString (value: string option) =
     match value with

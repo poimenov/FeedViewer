@@ -1,4 +1,4 @@
-namespace FeedViewer.Application
+namespace FeedViewer.UI.Pages
 
 module ContentPage =
     open System.Linq
@@ -8,44 +8,46 @@ module ContentPage =
     open Microsoft.JSInterop
     open FSharp.Data.Adaptive
     open Fun.Blazor
-    open FeedViewer
+    open FeedViewer.Domain.Models
+    open FeedViewer.Data.DataAccess
+    open FeedViewer.Infrastructure.Services
+    open FeedViewer.Application.Types
+    open FeedViewer.Application
+    open FeedViewer.UI.Components.UiComponents
 
     let load (id: ChannelId, isInitial: bool, store: IShareStore, channelItems: IChannelItems) =
-        let _offset =
-            if isInitial then
-                0
-            else
-                match store.FeedItems.Value with
-                | LoadedFeedItemsList items -> items.Count()
-                | NotLoadedFeedItemsList -> 0
+        let offset =
+            match store.FeedItems.Value with
+            | LoadedFeedItemsList items ->
+                PageUtilities.getFeedOffset(isInitial, Some items)
+            | NotLoadedFeedItemsList ->
+                PageUtilities.getFeedOffset(isInitial, None)
 
-        let _limit = store.Limit.Value
+        let limit = store.Limit.Value
 
         let newItems =
             match id with
-            | AllUnread -> channelItems.GetByRead(false, _offset, _limit)
-            | ReadLater -> channelItems.GetByReadLater(true, _offset, _limit)
-            | Starred -> channelItems.GetByFavorite(true, _offset, _limit)
-            | RecentlyRead -> channelItems.GetByRead(true, _offset, _limit)
-            | ByGroupId groupId -> channelItems.GetByGroupId(groupId, _offset, _limit)
-            | ByChannelId channelId -> channelItems.GetByChannelId(channelId, _offset, _limit)
-            | ByCategoryId categoryId -> channelItems.GetByCategoryId(categoryId, _offset, _limit)
-            | BySearchString searchString -> channelItems.GetBySearchString(searchString, _offset, _limit)
+            | AllUnread -> channelItems.GetByRead(false, offset, limit)
+            | ReadLater -> channelItems.GetByReadLater(true, offset, limit)
+            | Starred -> channelItems.GetByFavorite(true, offset, limit)
+            | RecentlyRead -> channelItems.GetByRead(true, offset, limit)
+            | ByGroupId groupId -> channelItems.GetByGroupId(groupId, offset, limit)
+            | ByChannelId channelId -> channelItems.GetByChannelId(channelId, offset, limit)
+            | ByCategoryId categoryId -> channelItems.GetByCategoryId(categoryId, offset, limit)
+            | BySearchString searchString -> channelItems.GetBySearchString(searchString, offset, limit)
 
         if isInitial then
             store.FeedItems.Publish(LoadedFeedItemsList newItems)
         elif newItems.Count() > 0 then
             match store.FeedItems.Value with
             | LoadedFeedItemsList items ->
-                let updatedItems =
-                    items @ newItems |> List.sortByDescending (fun x -> x.PublishingDate)
-
-                store.FeedItems.Publish(LoadedFeedItemsList updatedItems)
-            | NotLoadedFeedItemsList -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
+                store.FeedItems.Publish(PageUtilities.appendFeedItems false items newItems)
+            | NotLoadedFeedItemsList ->
+                store.FeedItems.Publish(PageUtilities.appendFeedItems false [] newItems)
         else
             ()
 
-    let update (id: ChannelId, reader: IChannelReader) : Task<Channel array> =
+    let synchronize (id: ChannelId, reader: IChannelReader) : Task<Channel array> =
         match id with
         | AllUnread -> reader.ReadAllChannelsAsync() |> Async.StartAsTask
         | ByGroupId groupId -> reader.ReadGroupAsync groupId |> Async.StartAsTask
@@ -73,18 +75,71 @@ module ContentPage =
         | _ -> ignore ()
 
     let getCount (id: ChannelId, dataAccess: IDataAccess) =
-        match id with
-        | AllUnread -> dataAccess.Channels.GetAllCount false
-        | ReadLater -> dataAccess.Channels.GetReadLaterCount()
-        | Starred -> dataAccess.Channels.GetStarredCount()
-        | RecentlyRead -> dataAccess.Channels.GetAllCount true
-        | ByGroupId groupId -> dataAccess.ChannelsGroups.GetGroupUnreadCount groupId
-        | ByChannelId channelId -> dataAccess.Channels.GetChannelUnreadCount channelId
-        | ByCategoryId categoryId -> dataAccess.Categories.GetByCategoryCount categoryId
-        | BySearchString searchString -> dataAccess.Channels.GetSearchCount searchString
+        PageUtilities.getCountFromReaders
+            id
+            (fun () -> dataAccess.Channels.GetAllCount false)
+            (fun () -> dataAccess.Channels.GetReadLaterCount())
+            (fun () -> dataAccess.Channels.GetStarredCount())
+            (fun () -> dataAccess.Channels.GetAllCount true)
+            dataAccess.ChannelsGroups.GetGroupUnreadCount
+            dataAccess.Channels.GetChannelUnreadCount
+            dataAccess.Categories.GetByCategoryCount
+            dataAccess.Channels.GetSearchCount
 
-    let main (id: ChannelId) =
-        html.inject (fun (store: IShareStore, dataAccess: IDataAccess, services: IServices, jsRuntime: IJSRuntime) ->
+    let getTitle
+        (id: ChannelId)
+        (dataAccess: IDataAccess)
+        (services: IServices)
+        =
+        let allTitle = string (services.Localizer["All"])
+
+        let groupTitle =
+            match id with
+            | ByGroupId groupId ->
+                dataAccess.ChannelsGroups.GetById groupId
+                |> Option.map (fun group -> group.Name)
+            | _ -> None
+
+        let channelTitle =
+            match id with
+            | ByChannelId channelId ->
+                dataAccess.Channels.Get channelId
+                |> Option.map (fun channel -> channel.Title)
+            | _ -> None
+
+        let categoryTitle =
+            match id with
+            | ByCategoryId categoryId ->
+                dataAccess.Categories.Get categoryId
+                |> Option.map (fun category -> category.Name)
+            | _ -> None
+
+        PageUtilities.getPageTitle
+            id
+            allTitle
+            (string (services.Localizer["ReadLater"]))
+            (string (services.Localizer["Favorites"]))
+            (string (services.Localizer["RecentlyRead"]))
+            (string (services.Localizer["SearchResults"]))
+            groupTitle
+            channelTitle
+            categoryTitle
+
+    let getViewModel
+        (title: string)
+        (count: int)
+        (store: IShareStore)
+        (isSynchronizing: bool)
+        =
+        let feedItems =
+            match store.FeedItems.Value with
+            | LoadedFeedItemsList items -> LoadedFeedItemsList items
+            | NotLoadedFeedItemsList -> NotLoadedFeedItemsList
+
+        PageUtilities.getViewModel title count feedItems store.SelectedChannelItem.Value isSynchronizing
+
+    let createContentPage (id: ChannelId) =
+        html.inject (fun (store: IShareStore, dataAccess: IDataAccess, services: IServices, jsRuntime: IJSRuntime, actionHandler: IChannelItemActionHandler) ->
             store.CurrentChannelId.Publish id
             load (id, true, store, dataAccess.ChannelItems)
 
@@ -96,34 +151,14 @@ module ContentPage =
 
             match store.FeedItems.Value with
             | LoadedFeedItemsList items ->
-                if items.Count() > 0 then
-                    let first = items |> Seq.head |> Selected
-                    store.SelectedChannelItem.Publish first
-                else
-                    store.SelectedChannelItem.Publish NotSelected
+                store.SelectedChannelItem.Publish(PageUtilities.getSelectedItem items)
             | NotLoadedFeedItemsList -> store.SelectedChannelItem.Publish NotSelected
 
-            let title: string =
-                match id with
-                | AllUnread -> string (services.Localizer["All"])
-                | ReadLater -> string (services.Localizer["ReadLater"])
-                | Starred -> string (services.Localizer["Favorites"])
-                | RecentlyRead -> string (services.Localizer["RecentlyRead"])
-                | ByGroupId groupId ->
-                    match dataAccess.ChannelsGroups.GetById(groupId) with
-                    | Some g -> g.Name
-                    | None -> string (services.Localizer["All"])
-                | ByChannelId channelId ->
-                    match dataAccess.Channels.Get channelId with
-                    | Some ch -> ch.Title
-                    | None -> string (services.Localizer["All"])
-                | ByCategoryId categoryId ->
-                    match dataAccess.Categories.Get(categoryId) with
-                    | Some c -> c.Name
-                    | None -> string (services.Localizer["All"])
-                | BySearchString _ -> string (services.Localizer["SearchResults"])
-
-            store.CountItems.Publish(getCount (id, dataAccess))
+            let title = getTitle id dataAccess services
+            let count = getCount (id, dataAccess)
+            store.CountItems.Publish count
+            let viewModel = getViewModel title count store false
+            store.ContentPageViewModel.Publish viewModel
 
             fragment {
                 FluentStack'' {
@@ -156,7 +191,7 @@ module ContentPage =
 
                         let searchStringChanged (str: string) =
                             setSearchString str
-                            setSearchEnabled (str.Trim().Length > 2 && str.Trim().Length < 36)
+                            setSearchEnabled (PageUtilities.getSearchEnabled str)
 
                         FluentStack'' {
                             Orientation Orientation.Vertical
@@ -181,7 +216,7 @@ module ContentPage =
                                             services.LinkOpeningService
                                         ))
 
-                                    $"{title} ({countItems})"
+                                    $"{viewModel.Title} ({viewModel.Count})"
                                 }
                             }
 
@@ -216,13 +251,7 @@ module ContentPage =
                                     Title(string (services.Localizer["MarkAllRead"]))
 
                                     OnClick(fun _ ->
-                                        match store.CurrentChannelId.Value with
-                                        | ByChannelId channelId ->
-                                            dataAccess.ChannelItems.SetReadByChannelId(channelId, true)
-                                        | ByGroupId groupId -> dataAccess.ChannelItems.SetReadByGroupId(groupId, true)
-                                        | AllUnread -> dataAccess.ChannelItems.SetReadAll true
-                                        | _ -> ()
-
+                                        actionHandler.MarkAllRead store.CurrentChannelId.Value
                                         load (store.CurrentChannelId.Value, true, store, dataAccess.ChannelItems))
                                 }
 
@@ -235,7 +264,7 @@ module ContentPage =
                                         task {
                                             setSynchronizeButtonDisabled true
 
-                                            let! chnls = update (store.CurrentChannelId.Value, services.ChannelReader)
+                                            let! chnls = synchronize (store.CurrentChannelId.Value, services.ChannelReader)
 
                                             load (store.CurrentChannelId.Value, false, store, dataAccess.ChannelItems)
 
@@ -266,9 +295,8 @@ module ContentPage =
                                 let channel = dataAccess.Channels.Get selItem.ChannelId
 
                                 let setRead (chItem: ChannelItem, read: bool) =
-                                    chItem.IsRead <- read
-                                    dataAccess.ChannelItems.SetRead(chItem.Id, read)
-                                    store.CurrentIsRead.Publish read
+                                    let state = actionHandler.SetRead(chItem, read)
+                                    store.CurrentIsRead.Publish state.IsRead
                                     store.CountItems.Publish(getCount (currentChannelId, dataAccess))
                                     setSelectedItem (Selected chItem)
 
@@ -331,39 +359,23 @@ module ContentPage =
                                     Orientation Orientation.Horizontal
                                     HorizontalGap 2
 
-                                    MyCheckBox.Create(
-                                        selItem.IsRead,
-                                        string (services.Localizer["SetAsRead"]),
-                                        Icons.Filled.Size16.CheckboxChecked(),
-                                        Icons.Regular.Size16.CheckboxUnchecked(),
-                                        (fun b -> setRead (selItem, b))
-                                    )
+                                    createToggleIconButton (
+                                        selItem.IsRead
+                                    ) (string (services.Localizer["SetAsRead"])) (Icons.Filled.Size16.CheckboxChecked()) (Icons.Regular.Size16.CheckboxUnchecked()) (fun b -> setRead (selItem, b))
 
-                                    MyCheckBox.Create(
-                                        selItem.IsReadLater,
-                                        string (services.Localizer["SetReadLater"]),
-                                        Icons.Filled.Size16.Flag(),
-                                        Icons.Regular.Size16.Flag(),
-                                        (fun b ->
-                                            let mutable item = selItem
-                                            item.IsReadLater <- b
-                                            dataAccess.ChannelItems.SetReadLater(item.Id, b)
-                                            store.CurrentIsReadLater.Publish(b)
-                                            setSelectedItem (Selected item))
-                                    )
+                                    createToggleIconButton (
+                                        selItem.IsReadLater
+                                    ) (string (services.Localizer["SetReadLater"])) (Icons.Filled.Size16.Flag()) (Icons.Regular.Size16.Flag()) (fun b ->
+                                            let state = actionHandler.SetReadLater(selItem, b)
+                                            store.CurrentIsReadLater.Publish state.IsReadLater
+                                            setSelectedItem (Selected selItem))
 
-                                    MyCheckBox.Create(
-                                        selItem.IsFavorite,
-                                        string (services.Localizer["SetFavorite"]),
-                                        Icons.Filled.Size16.Star(),
-                                        Icons.Regular.Size16.Star(),
-                                        (fun b ->
-                                            let mutable item = selItem
-                                            item.IsFavorite <- b
-                                            dataAccess.ChannelItems.SetFavorite(item.Id, b)
-                                            store.CurrentIsFavorite.Publish b
-                                            setSelectedItem (Selected item))
-                                    )
+                                    createToggleIconButton (
+                                        selItem.IsFavorite
+                                    ) (string (services.Localizer["SetFavorite"])) (Icons.Filled.Size16.Star()) (Icons.Regular.Size16.Star()) (fun b ->
+                                            let state = actionHandler.SetFavorite(selItem, b)
+                                            store.CurrentIsFavorite.Publish state.IsFavorite
+                                            setSelectedItem (Selected selItem))
 
                                     FluentButton'' {
                                         IconStart(Icons.Regular.Size16.Delete())
@@ -371,30 +383,21 @@ module ContentPage =
                                         title' (string (services.Localizer["Delete"]))
 
                                         OnClick(fun _ ->
-                                            let mutable item = selItem
-                                            item.IsDeleted <- true
-                                            item.IsRead <- true
-                                            dataAccess.ChannelItems.SetDeleted(item.Id, true)
+                                            actionHandler.Delete selItem |> ignore
 
                                             let items =
                                                 match feedItems with
                                                 | NotLoadedFeedItemsList -> []
                                                 | LoadedFeedItemsList lst -> lst
 
-                                            match items |> List.tryFindIndex ((=) selItem) with
-                                            | Some index ->
-                                                let updatedItems = items |> List.removeAt index
-                                                setFeedItems (LoadedFeedItemsList updatedItems)
+                                            let updatedItems =
+                                                items
+                                                |> List.filter ((<>) selItem)
 
-                                                match updatedItems |> List.tryItem index with
-                                                | Some nextItem -> setSelectedItem (Selected nextItem)
-                                                | None ->
-                                                    if updatedItems.Length > 0 && index > 0 then
-                                                        match updatedItems |> List.tryItem (index - 1) with
-                                                        | Some prevItem -> setSelectedItem (Selected prevItem)
-                                                        | None -> setSelectedItem NotSelected
-                                                    else
-                                                        setSelectedItem NotSelected
+                                            setFeedItems (LoadedFeedItemsList updatedItems)
+
+                                            match PageUtilities.getItemAfterDelete items selItem with
+                                            | Some nextItem -> setSelectedItem (Selected nextItem)
                                             | None -> setSelectedItem NotSelected
 
                                         )
@@ -599,21 +602,12 @@ module ContentPage =
 
                             adapt {
                                 let! selectedItem, setSelectedItem = store.SelectedChannelItem.WithSetter()
-                                let navLogic = NextPrevLogic(store, jsRuntime)
+                                let navLogic = NextPreviousNavigation(store, jsRuntime)
 
                                 let contentHtml =
-                                    let txt =
-                                        match selectedItem with
-                                        | NotSelected -> ""
-                                        | Selected selItem ->
-                                            match selItem.Content with
-                                            | None ->
-                                                match selItem.Description with
-                                                | None -> ""
-                                                | Some description -> description
-                                            | Some htmlText -> htmlText
-
-                                    txt.Replace("<a ", "<a onclick='OpenLink()' ")
+                                    match selectedItem with
+                                    | NotSelected -> PageUtilities.getItemContent None
+                                    | Selected item -> PageUtilities.getItemContent (Some item)
 
                                 FluentCard'' {
                                     id "contentCard"

@@ -1,5 +1,5 @@
 [<AutoOpen>]
-module FeedViewer.AppSettings
+module FeedViewer.Infrastructure.AppSettings
 
 open System
 open System.IO

@@ -1,5 +1,5 @@
 [<AutoOpen>]
-module FeedViewer.Models
+module FeedViewer.Domain.Models
 
 open System
 open System.Runtime.CompilerServices

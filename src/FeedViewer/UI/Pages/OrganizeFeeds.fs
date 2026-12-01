@@ -1,14 +1,19 @@
-namespace FeedViewer.Application
+namespace FeedViewer.UI.Pages
 
 module OrganizeFeeds =
     open System
     open System.Linq
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
-    open FeedViewer
-    open Navmenu
+    open FeedViewer.Domain.Models
+    open FeedViewer.Data.DataAccess
+    open FeedViewer.Infrastructure.Services
+    open FeedViewer.Application.Types
+    open FeedViewer.Application
+    open FeedViewer.UI.Dialogs.Dialogs
+    open FeedViewer.UI.Pages.Navmenu
 
-    let main =
+    let createOrganizeFeedsPage =
         html.inject
             (fun
                 (store: IShareStore,
@@ -70,9 +75,7 @@ module OrganizeFeeds =
 
                                     SelectedOptionChanged(fun (x: ChannelGroup) ->
                                         let id =
-                                            match x.Id with
-                                            | 0 -> None
-                                            | _ -> Some x.Id
+                                            PageUtilities.getFolderGroupId (SelectedGroup x)
 
                                         store.FeedChannels.Publish(
                                             LoadedChannelsList(dataAccess.Channels.GetByGroupId(id))
@@ -249,9 +252,7 @@ module OrganizeFeeds =
                                                 dialogParams.PreventScroll <- true
 
                                                 let groupId =
-                                                    match selectedFeedGroup with
-                                                    | SelectedGroup sg -> Some sg.Id
-                                                    | NotSelectedGroup -> None
+                                                    PageUtilities.getFolderGroupId selectedFeedGroup
 
 
                                                 let! dialog =

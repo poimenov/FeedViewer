@@ -1,4 +1,4 @@
-namespace FeedViewer.Application
+namespace FeedViewer.UI
 
 module App =
     open System.IO
@@ -10,8 +10,16 @@ module App =
     open Microsoft.JSInterop
     open Fun.Blazor
     open Fun.Blazor.Router
-    open FeedViewer.Services
-    open FeedViewer
+    open FeedViewer.Domain.Models
+    open FeedViewer.Data.DataAccess
+    open FeedViewer.Infrastructure.Services
+    open FeedViewer.Infrastructure.AppSettings
+    open FeedViewer.Application.Types
+    open FeedViewer.Application
+    open FeedViewer.UI.Components.UiComponents
+    open FeedViewer.UI.Pages.ContentPage
+    open FeedViewer.UI.Pages.OrganizeFeeds
+    open FeedViewer.UI.Pages.Navmenu
 
     let appHeader =
         html.inject
@@ -245,16 +253,16 @@ module App =
 
     let routes =
         html.route
-            [| routeCi "/channel/all" (ContentPage.main AllUnread)
-               routeCi "/channel/readlater" (ContentPage.main ReadLater)
-               routeCi "/channel/starred" (ContentPage.main Starred)
-               routeCi "/channel/recentlyread" (ContentPage.main RecentlyRead)
-               routeCif "/channel/%i" (fun x -> ContentPage.main (ByChannelId x))
-               routeCif "/group/%i" (fun x -> ContentPage.main (ByGroupId x))
-               routeCif "/category/%i" (fun x -> ContentPage.main (ByCategoryId x))
-               routeCif "/search/%s" (fun x -> ContentPage.main (BySearchString x))
-               routeCi "/feeds" OrganizeFeeds.main
-               routeAny (ContentPage.main AllUnread) |]
+            [| routeCi "/channel/all" (FeedViewer.UI.Pages.ContentPage.createContentPage AllUnread)
+               routeCi "/channel/readlater" (FeedViewer.UI.Pages.ContentPage.createContentPage ReadLater)
+               routeCi "/channel/starred" (FeedViewer.UI.Pages.ContentPage.createContentPage Starred)
+               routeCi "/channel/recentlyread" (FeedViewer.UI.Pages.ContentPage.createContentPage RecentlyRead)
+               routeCif "/channel/%i" (fun x -> FeedViewer.UI.Pages.ContentPage.createContentPage (ByChannelId x))
+               routeCif "/group/%i" (fun x -> FeedViewer.UI.Pages.ContentPage.createContentPage (ByGroupId x))
+               routeCif "/category/%i" (fun x -> FeedViewer.UI.Pages.ContentPage.createContentPage (ByCategoryId x))
+               routeCif "/search/%s" (fun x -> FeedViewer.UI.Pages.ContentPage.createContentPage (BySearchString x))
+               routeCi "/feeds" FeedViewer.UI.Pages.OrganizeFeeds.createOrganizeFeedsPage
+               routeAny (FeedViewer.UI.Pages.ContentPage.createContentPage AllUnread) |]
 
     let main =
         ErrorBoundary'' {
@@ -277,7 +285,7 @@ module App =
                     class' "main"
                     Orientation Orientation.Horizontal
 
-                    Navmenu.main
+                    FeedViewer.UI.Pages.Navmenu.createNavigationMenu
 
                     FluentBodyContent'' {
                         class' "body-content"
