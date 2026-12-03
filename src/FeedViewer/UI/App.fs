@@ -19,7 +19,7 @@ module App =
     open FeedViewer.UI.Components.UiComponents
     open FeedViewer.UI.Pages.ContentPage
     open FeedViewer.UI.Pages.OrganizeFeeds
-    open FeedViewer.UI.Pages.Navmenu
+    open FeedViewer.UI.Components.Navmenu
 
     let appHeader =
         html.inject
@@ -285,7 +285,7 @@ module App =
                     class' "main"
                     Orientation Orientation.Horizontal
 
-                    FeedViewer.UI.Pages.Navmenu.createNavigationMenu
+                    FeedViewer.UI.Components.Navmenu.createNavigationMenu
 
                     FluentBodyContent'' {
                         class' "body-content"

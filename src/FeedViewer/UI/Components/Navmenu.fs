@@ -1,4 +1,4 @@
-namespace FeedViewer.UI.Pages
+namespace FeedViewer.UI.Components
 
 module Navmenu =
     open System

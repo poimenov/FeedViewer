@@ -11,7 +11,7 @@ module OrganizeFeeds =
     open FeedViewer.Application.Types
     open FeedViewer.Application
     open FeedViewer.UI.Dialogs.Dialogs
-    open FeedViewer.UI.Pages.Navmenu
+    open FeedViewer.UI.Components.Navmenu
 
     let createOrganizeFeedsPage =
         html.inject

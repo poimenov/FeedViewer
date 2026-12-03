@@ -13,6 +13,7 @@ module ContentPage =
     open FeedViewer.Infrastructure.Services
     open FeedViewer.Application.Types
     open FeedViewer.Application
+    open FeedViewer.UI.Components
     open FeedViewer.UI.Components.UiComponents
 
     let load (id: ChannelId, isInitial: bool, store: IShareStore, channelItems: IChannelItems) =

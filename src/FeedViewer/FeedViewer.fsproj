@@ -18,8 +18,8 @@
     <Compile Include="Application\Types.fs" />
     <Compile Include="Application\PageUtilities.fs" />
     <Compile Include="UI\Components\UiComponents.fs" />
+    <Compile Include="UI\Components\Navmenu.fs" />
     <Compile Include="UI\Dialogs\Dialogs.fs" />
-    <Compile Include="UI\Pages\Navmenu.fs" />
     <Compile Include="UI\Pages\ContentPage.fs" />
     <Compile Include="UI\Pages\OrganizeFeeds.fs" />
     <Compile Include="UI\App.fs" />
