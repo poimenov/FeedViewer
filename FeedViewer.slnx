@@ -1,0 +1,8 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FeedViewer/FeedViewer.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FeedViewer.Tests/FeedViewer.Tests.fsproj" />
+  </Folder>
+</Solution>

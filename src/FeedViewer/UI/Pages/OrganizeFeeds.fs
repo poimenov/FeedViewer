@@ -29,7 +29,19 @@ module OrganizeFeeds =
                     })
 
                 fragment {
-                    h3 { string (services.Localizer["OrganizeFeeds"]) }
+                    FluentStack'' {
+                        Orientation Orientation.Horizontal
+                        VerticalAlignment VerticalAlignment.Center
+                        HorizontalGap "var(--spacingHorizontalM)"
+                        style' "margin-bottom: var(--spacingVerticalM);"
+
+                        FluentIcon'' { Value(Icons.Regular.Size24.Rss()) }
+
+                        FluentText'' {
+                            size TextSize.Size600
+                            string (services.Localizer["OrganizeFeeds"])
+                        }
+                    }
 
                     adapt {
                         let! feedGroups, setFeedGroups = store.FeedGroups.WithSetter()
@@ -55,6 +67,10 @@ module OrganizeFeeds =
                             | LoadedChannelsList feedsList -> feedsList.AsQueryable<Channel>()
                             | _ -> [].AsQueryable<Channel>()
 
+                        let selectedFolderId =
+                            match selectedFeedGroup with
+                            | SelectedGroup group -> group.Id
+                            | NotSelectedGroup -> 0
 
                         FluentGrid'' {
                             Spacing(1)
@@ -62,59 +78,77 @@ module OrganizeFeeds =
                             Justify JustifyContent.FlexStart
 
                             FluentGridItem'' {
-                                xs 12
+                                Xs 12
 
-                                FluentSelect'' {
-                                    Width "200px"
-                                    Height "300px"
-                                    Label(string (services.Localizer["Folders"]))
-                                    type' typeof<ChannelGroup>
-                                    Items folders
-                                    OptionValue(fun (x: ChannelGroup) -> Convert.ToString x.Id)
-                                    OptionText(fun (x: ChannelGroup) -> x.Name)
+                                FluentStack'' {
+                                    Orientation Orientation.Horizontal
+                                    VerticalAlignment VerticalAlignment.Center
+                                    HorizontalGap "var(--spacingHorizontalS)"
 
-                                    SelectedOptionChanged(fun (x: ChannelGroup) ->
-                                        let id =
-                                            PageUtilities.getFolderGroupId (SelectedGroup x)
+                                    label {
+                                        for' "folderSelect"
+                                        style' "font-weight: bold;"
+                                        string (services.Localizer["Folders"])
+                                    }
 
-                                        store.FeedChannels.Publish(
-                                            LoadedChannelsList(dataAccess.Channels.GetByGroupId(id))
-                                        )
+                                    select {
+                                        id "folderSelect"
+                                        style' "width: 200px;"
+                                        value (string selectedFolderId)
 
-                                        store.SelectedFeedGroup.Publish(SelectedGroup x))
+                                        onchange (fun e ->
+                                            let id = Convert.ToInt32 e.Value
+
+                                            match folders |> List.tryFind (fun folder -> folder.Id = id) with
+                                            | Some group ->
+                                                let groupId = PageUtilities.getFolderGroupId (SelectedGroup group)
+
+                                                store.FeedChannels.Publish(
+                                                    LoadedChannelsList(dataAccess.Channels.GetByGroupId(groupId))
+                                                )
+
+                                                store.SelectedFeedGroup.Publish(SelectedGroup group)
+                                            | None -> ())
+
+                                        for folder in folders do
+                                            option {
+                                                value (string folder.Id)
+                                                selected (folder.Id = selectedFolderId)
+                                                folder.Name
+                                            }
+                                    }
                                 }
                             }
 
                             FluentGridItem'' {
-                                xs 12
+                                Xs 12
 
                                 FluentStack'' {
+                                    Orientation Orientation.Horizontal
+                                    VerticalAlignment VerticalAlignment.Center
+                                    HorizontalGap "var(--spacingHorizontalS)"
+
                                     FluentButton'' {
                                         IconStart(Icons.Regular.Size20.FolderAdd())
                                         title' (string (services.Localizer["AddNewFolder"]))
 
                                         OnClick(fun _ ->
                                             task {
-                                                let dialogParams = DialogParameters()
-                                                dialogParams.Title <- string (services.Localizer["AddNewFolder"])
-                                                dialogParams.Height <- "250px"
-                                                dialogParams.PreventDismissOnOverlayClick <- true
-                                                dialogParams.PreventScroll <- true
+                                                let data =
+                                                    DialogData<ChannelGroup>(ChannelGroup(0, ""), services.Localizer)
 
-                                                let! dialog =
-                                                    dialogs.ShowDialogAsync<FeedGroupDialog, DialogData<ChannelGroup>>(
-                                                        DialogData<ChannelGroup>(
-                                                            ChannelGroup(0, ""),
-                                                            services.Localizer
-                                                        ),
-                                                        dialogParams
-                                                    )
+                                                let options =
+                                                    createDialogOptions
+                                                        (string (services.Localizer["AddNewFolder"]))
+                                                        "160px"
+                                                        (box data)
+
+                                                let! result =
+                                                    dialogs.ShowDialogAsync<FeedGroupDialog>(options)
                                                     |> Async.AwaitTask
 
-                                                let! result = dialog.Result |> Async.AwaitTask
-
-                                                if not result.Cancelled && not (isNull result.Data) then
-                                                    let data = result.Data :?> DialogData<ChannelGroup>
+                                                if not result.Cancelled then
+                                                    let data = result.GetValue<DialogData<ChannelGroup>>()
                                                     let group = data.Data
 
                                                     if not (dataAccess.ChannelsGroups.Exists group.Name) then
@@ -137,12 +171,6 @@ module OrganizeFeeds =
 
                                         OnClick(fun _ ->
                                             task {
-                                                let dialogParams = DialogParameters()
-                                                dialogParams.Title <- string (services.Localizer["EditFolder"])
-                                                dialogParams.Height <- "250px"
-                                                dialogParams.PreventDismissOnOverlayClick <- true
-                                                dialogParams.PreventScroll <- true
-
                                                 let group =
                                                     match selectedFeedGroup with
                                                     | SelectedGroup sg ->
@@ -153,20 +181,18 @@ module OrganizeFeeds =
                                                 let data = DialogData<ChannelGroup>(group, services.Localizer)
 
                                                 if group.Id <> 0 then
-                                                    let! dialog =
-                                                        dialogs.ShowDialogAsync<
-                                                            FeedGroupDialog,
-                                                            DialogData<ChannelGroup>
-                                                         >(
-                                                            data,
-                                                            dialogParams
-                                                        )
+                                                    let options =
+                                                        createDialogOptions
+                                                            (string (services.Localizer["EditFolder"]))
+                                                            "160px"
+                                                            (box data)
+
+                                                    let! result =
+                                                        dialogs.ShowDialogAsync<FeedGroupDialog>(options)
                                                         |> Async.AwaitTask
 
-                                                    let! result = dialog.Result |> Async.AwaitTask
-
-                                                    if not result.Cancelled && not (isNull result.Data) then
-                                                        let resultData = result.Data :?> DialogData<ChannelGroup>
+                                                    if not result.Cancelled then
+                                                        let resultData = result.GetValue<DialogData<ChannelGroup>>()
                                                         let folder = resultData.Data
 
                                                         let shouldUpdate =
@@ -211,7 +237,7 @@ module OrganizeFeeds =
 
 
                                                 if group.Id <> 0 then
-                                                    let! dialog =
+                                                    let! result =
                                                         dialogs.ShowConfirmationAsync(
                                                             confirmMessage,
                                                             string (services.Localizer["Delete"]),
@@ -219,8 +245,6 @@ module OrganizeFeeds =
                                                             string (services.Localizer["RemoveCurrentFolder"])
                                                         )
                                                         |> Async.AwaitTask
-
-                                                    let! result = dialog.Result |> Async.AwaitTask
 
                                                     if not result.Cancelled then
                                                         dataAccess.ChannelsGroups.Delete group.Id |> ignore
@@ -242,30 +266,21 @@ module OrganizeFeeds =
 
                                         OnClick(fun _ ->
                                             task {
-                                                let dialogParams = DialogParameters()
+                                                let groupId = PageUtilities.getFolderGroupId selectedFeedGroup
 
-                                                dialogParams.Title <-
-                                                    string (services.Localizer["AddFeedToCurrentFolder"])
+                                                let data = DialogData(String.Empty, services.Localizer)
 
-                                                dialogParams.Height <- "250px"
-                                                dialogParams.PreventDismissOnOverlayClick <- true
-                                                dialogParams.PreventScroll <- true
+                                                let options =
+                                                    createDialogOptions
+                                                        (string (services.Localizer["AddFeedToCurrentFolder"]))
+                                                        "160px"
+                                                        (box data)
 
-                                                let groupId =
-                                                    PageUtilities.getFolderGroupId selectedFeedGroup
+                                                let! result =
+                                                    dialogs.ShowDialogAsync<AddFeedDialog>(options) |> Async.AwaitTask
 
-
-                                                let! dialog =
-                                                    dialogs.ShowDialogAsync<AddFeedDialog, DialogData<string>>(
-                                                        DialogData(String.Empty, services.Localizer),
-                                                        dialogParams
-                                                    )
-                                                    |> Async.AwaitTask
-
-                                                let! result = dialog.Result |> Async.AwaitTask
-
-                                                if not result.Cancelled && not (isNull result.Data) then
-                                                    let data = result.Data :?> DialogData<string>
+                                                if not result.Cancelled then
+                                                    let data = result.GetValue<DialogData<string>>()
                                                     let url = data.Data
 
                                                     if
@@ -306,23 +321,23 @@ module OrganizeFeeds =
                             }
 
                             FluentGridItem'' {
-                                xs 12
+                                Xs 12
 
                                 FluentCard'' {
                                     class' "card"
 
                                     FluentDataGrid'' {
                                         Items feeds
-                                        GenerateHeader GenerateHeaderOption.None
+                                        GenerateHeader DataGridGeneratedHeaderType.None
                                         EmptyContent(string (services.Localizer["NoFeeds"]))
 
                                         TemplateColumn'' {
-                                            width "50px"
+                                            width "60px"
 
                                             ChildContent(fun (c: Channel) ->
                                                 img {
                                                     src (getIconPath (Some c))
-                                                    style' "width: 100%; height: 100%;cursor: pointer;"
+                                                    style' "width: 20px; height: 20px;cursor: pointer;"
                                                     title' (string (services.Localizer["OpenSiteInBrowser"]))
 
                                                     onclick (
@@ -350,25 +365,15 @@ module OrganizeFeeds =
                                         }
 
                                         TemplateColumn'' {
-                                            width "120px"
+                                            width "140px"
 
                                             ChildContent(fun (c: Channel) ->
-                                                FluentAnchor'' {
-                                                    Href "#"
-                                                    Appearance Appearance.Hypertext
+                                                FluentButton'' {
+                                                    Appearance ButtonAppearance.Transparent
                                                     IconStart(Icons.Regular.Size20.Edit())
 
                                                     OnClick(fun _ ->
                                                         task {
-                                                            let dialogParams = DialogParameters()
-
-                                                            dialogParams.Title <-
-                                                                string (services.Localizer["EditFeedChannel"])
-
-                                                            dialogParams.Height <- "350px"
-                                                            dialogParams.PreventDismissOnOverlayClick <- true
-                                                            dialogParams.PreventScroll <- true
-
                                                             let feed =
                                                                 dataAccess.Channels.Get(c.Id)
                                                                 |> Option.defaultValue c
@@ -379,21 +384,19 @@ module OrganizeFeeds =
                                                                     services.Localizer
                                                                 )
 
-                                                            let! dialog =
-                                                                dialogs.ShowDialogAsync<
-                                                                    EditFeedDialog,
-                                                                    DialogData<ChannelEdit>
-                                                                 >(
-                                                                    data,
-                                                                    dialogParams
-                                                                )
+                                                            let options =
+                                                                createDialogOptions
+                                                                    (string (services.Localizer["EditFeedChannel"]))
+                                                                    "200px"
+                                                                    (box data)
+
+                                                            let! result =
+                                                                dialogs.ShowDialogAsync<EditFeedDialog>(options)
                                                                 |> Async.AwaitTask
 
-                                                            let! result = dialog.Result |> Async.AwaitTask
-
-                                                            if not result.Cancelled && not (isNull result.Data) then
+                                                            if not result.Cancelled then
                                                                 let resultData =
-                                                                    result.Data :?> DialogData<ChannelEdit>
+                                                                    result.GetValue<DialogData<ChannelEdit>>()
 
                                                                 dataAccess.Channels.Update resultData.Data.Channel
 
@@ -412,17 +415,16 @@ module OrganizeFeeds =
                                         }
 
                                         TemplateColumn'' {
-                                            width "130px"
+                                            width "140px"
 
                                             ChildContent(fun (c: Channel) ->
-                                                FluentAnchor'' {
-                                                    Href "#"
-                                                    Appearance Appearance.Hypertext
+                                                FluentButton'' {
+                                                    Appearance ButtonAppearance.Transparent
                                                     IconStart(Icons.Regular.Size20.Delete())
 
                                                     OnClick(fun _ ->
                                                         task {
-                                                            let! dialog =
+                                                            let! result =
                                                                 dialogs.ShowConfirmationAsync(
                                                                     string (services.Localizer["Feed"])
                                                                     + $" \"{c.Title}\" "
@@ -434,8 +436,6 @@ module OrganizeFeeds =
                                                                     string (services.Localizer["RemoveCurrentFeed"])
                                                                 )
                                                                 |> Async.AwaitTask
-
-                                                            let! result = dialog.Result |> Async.AwaitTask
 
                                                             if not result.Cancelled then
                                                                 dataAccess.Channels.Delete c.Id |> ignore

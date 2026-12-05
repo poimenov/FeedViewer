@@ -28,18 +28,29 @@ module UiComponents =
     type ToggleIconButton() =
         inherit FunBlazorComponent()
 
-        [<Parameter>] member val Value = false with get, set
-        [<Parameter>] member val Title = "" with get, set
-        [<Parameter>] member val CheckedIcon = Unchecked.defaultof<Icon> with get, set
-        [<Parameter>] member val UncheckedIcon = Unchecked.defaultof<Icon> with get, set
-        [<Parameter>] member val OnValueChanged = Unchecked.defaultof<EventCallback<bool>> with get, set
+        [<Parameter>]
+        member val Value = false with get, set
+
+        [<Parameter>]
+        member val Title = "" with get, set
+
+        [<Parameter>]
+        member val CheckedIcon = Unchecked.defaultof<Icon> with get, set
+
+        [<Parameter>]
+        member val UncheckedIcon = Unchecked.defaultof<Icon> with get, set
+
+        [<Parameter>]
+        member val OnValueChanged = Unchecked.defaultof<EventCallback<bool>> with get, set
 
         override this.Render() =
             adapt {
                 FluentButton'' {
+                    Appearance ButtonAppearance.Transparent
                     IconStart(if this.Value then this.CheckedIcon else this.UncheckedIcon)
                     style' "height: 20px;"
                     title' this.Title
+
                     OnClick(fun _ ->
                         let value = not this.Value
                         this.Value <- value
@@ -67,8 +78,7 @@ module UiComponents =
     type NextPreviousNavigation(store: IShareStore, jsRuntime: IJSRuntime) =
         let getItem navigation =
             match store.FeedItems.Value, store.SelectedChannelItem.Value with
-            | LoadedFeedItemsList items, Selected selected ->
-                PageUtilities.getNextItem(items, selected) |> navigation
+            | LoadedFeedItemsList items, Selected selected -> PageUtilities.getNextItem (items, selected) |> navigation
             | _ -> None
 
         member _.MoveToNext =
@@ -81,7 +91,7 @@ module UiComponents =
         member _.MoveToPrevious =
             match store.FeedItems.Value, store.SelectedChannelItem.Value with
             | LoadedFeedItemsList items, Selected selected ->
-                match PageUtilities.getPreviousItem(items, selected) with
+                match PageUtilities.getPreviousItem (items, selected) with
                 | Some item ->
                     store.SelectedChannelItem.Publish(Selected item)
                     jsRuntime.InvokeAsync "ScrollToSelectedItem" |> ignore
@@ -100,23 +110,26 @@ module UiComponents =
 
     type CategoriesPanel() =
         inherit FunComponent()
-        [<Parameter>] member val Content = Unchecked.defaultof<Category list> with get, set
-        interface IDialogContentComponent<Category list> with
-            member this.Content = this.Content
-            member this.Content with set value = this.Content <- value
-        [<CascadingParameter>] member val Dialog = Unchecked.defaultof<FluentDialog> with get, set
+
+        [<CascadingParameter>]
+        member val DialogInstance = Unchecked.defaultof<IDialogInstance> with get, set
+
+        member private this.Content = this.DialogInstance.Options.Data :?> Category list
+
         override this.Render() : NodeRenderFragment =
             adapt {
-                FluentDialogHeader'' { title' this.Dialog.Instance.Parameters.Title; ShowDismiss true }
                 FluentDialogBody'' {
-                    FluentNavMenu'' {
-                        Width 200
+                    TitleTemplate this.DialogInstance.Options.Header.Title
+
+                    FluentNav'' {
+                        Width "100%"
+
                         this.Content
                         |> List.map (fun category ->
-                            FluentNavLink'' {
+                            FluentNavItem'' {
                                 Href $"/category/{category.Id}"
                                 Match Microsoft.AspNetCore.Components.Routing.NavLinkMatch.Prefix
-                                Icon(Icons.Regular.Size20.Bookmark())
+                                IconRest(Icons.Regular.Size20.Bookmark())
                                 Tooltip category.Name
                                 category.Name
                             })

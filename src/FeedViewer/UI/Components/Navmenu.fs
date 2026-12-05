@@ -5,6 +5,7 @@ module Navmenu =
     open System.IO
     open Microsoft.AspNetCore.Components.Routing
     open Microsoft.FluentUI.AspNetCore.Components
+    open FSharp.Data.Adaptive
     open Fun.Blazor
     open FeedViewer.Domain.Models
     open FeedViewer.Data
@@ -25,7 +26,8 @@ module Navmenu =
                 "icons/rss-button-orange.32.png"
 
     let getIcon (src: String, size: IconSize) =
-        Icon(String.Empty, IconVariant.Regular, size, $"<img src=\"{src}\"  style=\"width: 100%%;\" />")
+        let icon = Icon.FromImageUrl src
+        Icon(String.Empty, IconVariant.Regular, size, icon.Content)
 
     let getChannelIcon (channel: Channel option, size: IconSize) = getIcon (getIconPath channel, size)
 
@@ -35,12 +37,25 @@ module Navmenu =
     let getNavLinks (channels: list<Channel>) =
         channels
         |> Seq.map (fun c ->
-            FluentNavLink'' {
+            let sizePx = sprintf "%dpx" (int IconSize.Size20)
+
+            FluentNavItem'' {
                 Href $"/channel/{c.Id}"
                 Tooltip c.Title
                 Match NavLinkMatch.Prefix
-                Icon(getChannelIcon20 (Some c))
-                c.Title
+
+                childContent
+                    [ FluentIcon'' {
+                          Value(Icon.FromImageUrl(getIconPath (Some c)))
+                          Width sizePx
+                          height sizePx
+                          style' $"height: {sizePx};"
+                      }
+                      span {
+                          style' "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+
+                          c.Title
+                      } ]
             })
 
     let createNavigationMenu =
@@ -51,23 +66,36 @@ module Navmenu =
                         Async.StartWithContinuations(
                             services.ChannelReader.ReadAllChannelsAsync(),
                             (fun _ ->
-                                services.Navigation.NavigateTo(PageUtilities.getChannelIdRoute store.CurrentChannelId.Value)),
+                                services.Navigation.NavigateTo(
+                                    PageUtilities.getChannelIdRoute store.CurrentChannelId.Value
+                                )),
                             (fun ex ->
-                                services.ToastService.ShowError ex.Message
+                                services.NotificationService.ShowErrorToastAsync(
+                                    "Error",
+                                    ex.Message,
+                                    Nullable<int>(),
+                                    null,
+                                    null
+                                )
+                                |> ignore
+
                                 services.Navigation.NavigateTo "/channel/all"),
                             (fun _ -> ())
                         )
                     })
 
+                let navCategoryExpanded = cval false
+                let mutable navMenuRef: FluentNav = Unchecked.defaultof<FluentNav>
+
                 adaptiview () {
-                    let! binding = store.IsMenuOpen.WithSetter()
-                    let! expGroupsCount, setExpGroupsCount = store.ExpandedNavGroupCount.WithSetter()
+                    let! isMenuOpen, setIsMenuOpen = store.IsMenuOpen.WithSetter()
+                    let! isNavCategoryExpanded, setIsNavCategoryExpanded = navCategoryExpanded.WithSetter() // cval(false).WithSetter()
 
                     let styleWidth =
-                        if expGroupsCount > 0 then
-                            "width: 270px;"
+                        if isNavCategoryExpanded then
+                            "width: 220px;"
                         else
-                            "width: 230px;"
+                            "width: 200px;"
 
                     div {
                         class' "navmenu"
@@ -76,61 +104,77 @@ module Navmenu =
                             if store.IsMenuOpen.Value then
                                 styleWidth
                             else
-                                "width: 40px;"
+                                "width: 50px;"
                         )
 
-                        FluentNavMenu'' {
-                            Width 200
-                            Collapsible true
-                            Expanded' binding
+                        div {
+                            style' "padding-left: var(--spacingHorizontalL)"
 
-                            FluentNavLink'' {
-                                Href "/channel/all"
-                                Match NavLinkMatch.All
-                                Icon(Icons.Regular.Size20.Document())
-                                string (services.Localizer["All"])
-                            }
+                            FluentButton'' {
+                                Title "Toggle navigation"
+                                Appearance ButtonAppearance.Transparent
+                                width "200px"
+                                OnClick(fun _ ->
+                                    task {
+                                        if isMenuOpen then
+                                            do! navMenuRef.CollapseAllCategoriesAsync()
 
-                            FluentNavLink'' {
-                                Href "/channel/starred"
-                                Match NavLinkMatch.Prefix
-                                Icon(Icons.Regular.Size20.Star())
-                                string (services.Localizer["Favorites"])
-                            }
-
-                            FluentNavLink'' {
-                                Href "/channel/readlater"
-                                Match NavLinkMatch.Prefix
-                                Icon(Icons.Regular.Size20.Flag())
-                                string (services.Localizer["ReadLater"])
-                            }
-
-                            FluentNavLink'' {
-                                Href "/channel/recentlyread"
-                                Match NavLinkMatch.Prefix
-                                Icon(Icons.Regular.Size20.Clock())
-                                string (services.Localizer["RecentlyRead"])
-                            }
-
-                            yield!
-                                dataAccess.ChannelsGroups.GetAll()
-                                |> Seq.map (fun g ->
-                                    FluentNavGroup'' {
-                                        title' g.Name
-                                        Tooltip g.Name
-                                        href $"/group/{g.Id}"
-                                        Icon(Icons.Regular.Size20.Folder())
-
-                                        ExpandedChanged(fun b ->
-                                            if b then
-                                                setExpGroupsCount (expGroupsCount + 1)
-                                            else
-                                                setExpGroupsCount (expGroupsCount - 1))
-
-                                        yield! dataAccess.Channels.GetByGroupId(Some g.Id) |> getNavLinks
+                                        setIsMenuOpen (not isMenuOpen)
                                     })
+                                IconStart(Icons.Regular.Size20.Navigation())
+                            }
+                        }
 
-                            yield! dataAccess.Channels.GetByGroupId None |> getNavLinks
+                        FluentNav'' {
+                            Width "200px"
+                            UseSingleExpanded true
+
+                            childContent (
+                                fragment {
+                                    FluentNavItem'' {
+                                        Href "/channel/all"
+                                        Match NavLinkMatch.All
+                                        IconRest(Icons.Regular.Size20.Document())
+                                        string (services.Localizer["All"])
+                                    }
+
+                                    FluentNavItem'' {
+                                        Href "/channel/starred"
+                                        Match NavLinkMatch.Prefix
+                                        IconRest(Icons.Regular.Size20.Star())
+                                        string (services.Localizer["Favorites"])
+                                    }
+
+                                    FluentNavItem'' {
+                                        Href "/channel/readlater"
+                                        Match NavLinkMatch.Prefix
+                                        IconRest(Icons.Regular.Size20.Flag())
+                                        string (services.Localizer["ReadLater"])
+                                    }
+
+                                    FluentNavItem'' {
+                                        Href "/channel/recentlyread"
+                                        Match NavLinkMatch.Prefix
+                                        IconRest(Icons.Regular.Size20.Clock())
+                                        string (services.Localizer["RecentlyRead"])
+                                    }
+
+                                    yield!
+                                        dataAccess.ChannelsGroups.GetAll()
+                                        |> Seq.map (fun g ->
+                                            FluentNavCategory'' {
+                                                Title g.Name
+                                                Tooltip g.Name
+                                                IconRest(Icons.Regular.Size20.Folder())
+                                                ExpandedChanged(fun expanded -> setIsNavCategoryExpanded expanded)
+                                                yield! dataAccess.Channels.GetByGroupId(Some g.Id) |> getNavLinks
+                                            })
+
+                                    yield! dataAccess.Channels.GetByGroupId None |> getNavLinks
+                                }
+                            )
+
+                            ref (fun (nav: FluentNav) -> navMenuRef <- nav)
                         }
                     }
                 })

@@ -9,6 +9,6 @@ type FunBlazorWasmExtensions =
 
     [<Extension>]
     static member AddFunBlazor(this: BlazorWindowRootComponents, selector: string, node: NodeRenderFragment) =
-        let parameters = dict [ "Fragment", box node ]
+        let parameters = dict [ ("Fragment", box node) ]
         this.Add(typeof<FunFragmentComponent>, selector, parameters)
         this

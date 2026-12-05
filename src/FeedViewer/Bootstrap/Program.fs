@@ -59,6 +59,7 @@ let main args =
     builder.Services.AddTransient<IIconDownloader, IconDownloader>() |> ignore
     builder.Services.AddTransient<IChannelReader, ChannelReader>() |> ignore
     builder.Services.AddTransient<IServices, Services>() |> ignore
+
     builder.Services.AddScoped(
         typeof<FeedViewer.Application.Types.IChannelItemActionHandler>,
         typeof<ChannelItemActionHandler>
@@ -72,7 +73,9 @@ let main args =
 
     application.Services.GetRequiredService<IDataBase>().CreateDatabaseIfNotExists()
 
-    application.RootComponents.AddFunBlazor("#app", FeedViewer.UI.App.main) |> ignore
+    application.RootComponents.AddFunBlazor("#app", FeedViewer.UI.App.main)
+    |> ignore
+
     AppDomain.CurrentDomain.SetData("DataDirectory", AppSettings.AppDataPath)
     Environment.SetEnvironmentVariable(DATA_DIRECTORY, AppSettings.AppDataPath)
     FileInfo AppSettings.LogConfigPath |> XmlConfigurator.Configure |> ignore
@@ -83,9 +86,14 @@ let main args =
     CultureInfo.DefaultThreadCurrentCulture <- CultureInfo.GetCultureInfo settings.Value.CultureName
     CultureInfo.DefaultThreadCurrentUICulture <- CultureInfo.GetCultureInfo settings.Value.CultureName
 
+    let minWindowWidth = 1024
+    let minWindowHeight = 768
+
     // customize window
     application.MainWindow
-        .SetSize(settings.Value.WindowWidth, settings.Value.WindowHeight)
+        .SetMinWidth(minWindowWidth)
+        .SetMinHeight(minWindowHeight)
+        .SetSize(max settings.Value.WindowWidth minWindowWidth, max settings.Value.WindowHeight minWindowHeight)
         .SetIconFile(Path.Combine(AppSettings.WwwRootFolderName, AppSettings.FavIconFileName))
         .SetTitle(AppSettings.ApplicationName)
         .RegisterWindowClosingHandler(fun _ _ ->

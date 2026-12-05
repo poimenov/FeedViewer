@@ -67,7 +67,7 @@ type ChannelGroups(connectionService: IConnectionService) =
                     SELECT @Name
                     WHERE NOT EXISTS (SELECT 1 FROM ChannelsGroups WHERE Name = @Name);
                     SELECT Id FROM ChannelsGroups WHERE Name = @Name;"
-                |> Db.setParams [ "Name", SqlType.String channelGroup.Name ]
+                |> Db.setParams [ ("Name", SqlType.String channelGroup.Name) ]
 
             cmd |> Db.scalar Convert.ToInt32
 
@@ -77,7 +77,7 @@ type ChannelGroups(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "DELETE FROM ChannelsGroups WHERE Id = @Id;"
-                |> Db.setParams [ "Id", SqlType.Int id ]
+                |> Db.setParams [ ("Id", SqlType.Int id) ]
 
             cmd |> Db.exec
 
@@ -87,7 +87,7 @@ type ChannelGroups(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT EXISTS (SELECT 1 FROM ChannelsGroups WHERE Name = @Name);"
-                |> Db.setParams [ "Name", SqlType.String groupName ]
+                |> Db.setParams [ ("Name", SqlType.String groupName) ]
 
             cmd |> Db.scalar Convert.ToBoolean
 
@@ -106,7 +106,7 @@ type ChannelGroups(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT Id, Name FROM ChannelsGroups WHERE Id = @Id;"
-                |> Db.setParams [ "Id", SqlType.Int id ]
+                |> Db.setParams [ ("Id", SqlType.Int id) ]
 
             cmd
             |> Db.query (fun reader -> ChannelGroup(reader.ReadInt32 "Id", reader.ReadString "Name"))
@@ -118,7 +118,7 @@ type ChannelGroups(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT Id, Name FROM ChannelsGroups WHERE Name = @Name;"
-                |> Db.setParams [ "Name", SqlType.String name ]
+                |> Db.setParams [ ("Name", SqlType.String name) ]
 
             cmd
             |> Db.query (fun reader -> ChannelGroup(reader.ReadInt32 "Id", reader.ReadString "Name"))
@@ -142,7 +142,7 @@ type ChannelGroups(connectionService: IConnectionService) =
                 |> Db.newCommand
                     "SELECT COUNT(*) FROM ChannelItems CI INNER JOIN Channels C
                         ON CI.ChannelId = C.Id WHERE C.ChannelsGroupId = @ChannelsGroupId AND CI.IsRead = 0;"
-                |> Db.setParams [ "ChannelsGroupId", SqlType.Int groupId ]
+                |> Db.setParams [ ("ChannelsGroupId", SqlType.Int groupId) ]
 
             cmd |> Db.scalar Convert.ToInt32
 
@@ -209,7 +209,7 @@ type Channels(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "DELETE FROM Channels WHERE Id = @Id;"
-                |> Db.setParams [ "Id", SqlType.Int id ]
+                |> Db.setParams [ ("Id", SqlType.Int id) ]
 
             cmd |> Db.exec
 
@@ -219,7 +219,7 @@ type Channels(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT EXISTS (SELECT 1 FROM Channels WHERE Url = @Url);"
-                |> Db.setParams [ "Url", SqlType.String url ]
+                |> Db.setParams [ ("Url", SqlType.String url) ]
 
             cmd |> Db.scalar Convert.ToBoolean
 
@@ -229,7 +229,7 @@ type Channels(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand (selectChannelSql + " WHERE Id = @Id;")
-                |> Db.setParams [ "Id", SqlType.Int id ]
+                |> Db.setParams [ ("Id", SqlType.Int id) ]
 
             cmd |> Db.query (fun reader -> getChannel reader) |> List.tryHead
 
@@ -248,7 +248,7 @@ type Channels(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT COUNT(*) FROM ChannelItems WHERE IsRead = @IsRead;"
-                |> Db.setParams [ "IsRead", SqlType.Boolean isRead ]
+                |> Db.setParams [ ("IsRead", SqlType.Boolean isRead) ]
 
             cmd |> Db.scalar Convert.ToInt32
 
@@ -261,7 +261,7 @@ type Channels(connectionService: IConnectionService) =
                 else
                     conn
                     |> Db.newCommand (selectChannelSql + " WHERE ChannelsGroupId = @GroupId;")
-                    |> Db.setParams [ "GroupId", SqlType.Int id.Value ]
+                    |> Db.setParams [ ("GroupId", SqlType.Int id.Value) ]
 
             cmd
             |> Db.query (fun reader -> getChannel reader)
@@ -273,7 +273,7 @@ type Channels(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT COUNT(*) FROM ChannelItems WHERE ChannelId = @ChannelId AND IsRead = 0;"
-                |> Db.setParams [ "ChannelId", SqlType.Int id ]
+                |> Db.setParams [ ("ChannelId", SqlType.Int id) ]
 
             cmd |> Db.scalar Convert.ToInt32
 
@@ -333,7 +333,7 @@ type Channels(connectionService: IConnectionService) =
                 conn
                 |> Db.newCommand
                     "SELECT COUNT(*) FROM ChannelItems WHERE Title LIKE @txt OR Content LIKE @txt OR Description LIKE @txt"
-                |> Db.setParams [ "txt", SqlType.String $"%%{txt}%%" ]
+                |> Db.setParams [ ("txt", SqlType.String $"%%{txt}%%") ]
 
             cmd |> Db.scalar Convert.ToInt32
 
@@ -448,7 +448,7 @@ type ChannelItems(connectionService: IConnectionService) =
 
                 let getCategoryId (category: string) =
                     cmdInsertCategories
-                    |> Db.setParams [ "Name", SqlType.String category ]
+                    |> Db.setParams [ ("Name", SqlType.String category) ]
                     |> Db.scalar Convert.ToInt32
 
                 let addCategoryToChannelItem (categoryId: int) =
@@ -613,7 +613,7 @@ type ChannelItems(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "UPDATE ChannelItems SET IsRead = @IsRead"
-                |> Db.setParams [ "IsRead", SqlType.Boolean isRead ]
+                |> Db.setParams [ ("IsRead", SqlType.Boolean isRead) ]
 
             cmd |> Db.exec
 
@@ -685,7 +685,7 @@ type Categories(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT Id, Name FROM Categories WHERE Id = @Id"
-                |> Db.setParams [ "Id", SqlType.Int categoryId ]
+                |> Db.setParams [ ("Id", SqlType.Int categoryId) ]
 
             cmd |> Db.query (fun reader -> getCategory reader) |> Seq.tryHead
 
@@ -700,7 +700,7 @@ type Categories(connectionService: IConnectionService) =
                     INNER JOIN ItemCategories IC
                     ON C.Id = IC.CategoryId
                     WHERE IC.ChannelItemId = @ChannelItemId"
-                |> Db.setParams [ "ChannelItemId", SqlType.Int64 channelItemId ]
+                |> Db.setParams [ ("ChannelItemId", SqlType.Int64 channelItemId) ]
 
             cmd |> Db.query (fun reader -> getCategory reader)
 
@@ -710,7 +710,7 @@ type Categories(connectionService: IConnectionService) =
             use cmd =
                 conn
                 |> Db.newCommand "SELECT Id, Name FROM Categories WHERE Name = @Name"
-                |> Db.setParams [ "Name", SqlType.String categoryName ]
+                |> Db.setParams [ ("Name", SqlType.String categoryName) ]
 
             cmd |> Db.query (fun reader -> getCategory reader) |> Seq.toList
 
@@ -726,7 +726,7 @@ type Categories(connectionService: IConnectionService) =
                     ON CI.Id = IC.ChannelItemId
                     WHERE IC.CategoryId = @CategoryId
                     ORDER BY CI.PublishingDate DESC"
-                |> Db.setParams [ "CategoryId", SqlType.Int categoryId ]
+                |> Db.setParams [ ("CategoryId", SqlType.Int categoryId) ]
 
             cmd |> Db.scalar Convert.ToInt32
 

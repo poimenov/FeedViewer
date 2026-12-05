@@ -2,13 +2,20 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"type": "msbuild",
-			"problemMatcher": [
-				"$msCompile"
-			],
-			"group": "build",
 			"label": "Build: FeedViewer.fsproj",
-			"detail": "Build the FeedViewer.fsproj project using dotnet build"
+			"type": "process",
+			"command": "dotnet",
+			"args": [
+				"build",
+				"${workspaceFolder}/src/FeedViewer/FeedViewer.fsproj",
+				"/property:GenerateFullPaths=true",
+				"/consoleloggerparameters:NoSummary"
+			],
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"problemMatcher": "$msCompile"
 		}
 	]
 }

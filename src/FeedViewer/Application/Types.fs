@@ -43,21 +43,17 @@ module Types =
         | LoadedFeedItemsList of ChannelItem list
 
     type ContentPageViewModel =
-        {
-            Title: string
-            Count: int
-            FeedItems: FeedItemsState
-            SelectedItem: SelectedChannelItem
-            IsSynchronizing: bool
-        }
+        { Title: string
+          Count: int
+          FeedItems: FeedItemsState
+          SelectedItem: SelectedChannelItem
+          IsSynchronizing: bool }
 
     type ChannelItemActionState =
-        {
-            IsRead: bool
-            IsReadLater: bool
-            IsFavorite: bool
-            IsDeleted: bool
-        }
+        { IsRead: bool
+          IsReadLater: bool
+          IsFavorite: bool
+          IsDeleted: bool }
 
     type IChannelItemActionHandler =
         abstract member SetRead: ChannelItem * bool -> ChannelItemActionState
@@ -79,16 +75,11 @@ module Types =
     type IShareStore with
         member store.Count = store.CreateCVal(nameof store.Count, 0)
         member store.IsMenuOpen = store.CreateCVal(nameof store.IsMenuOpen, true)
-        member store.IsSettingsOpen = store.CreateCVal(nameof store.IsSettingsOpen, false)
-        member store.Theme = store.CreateCVal(nameof store.Theme, DesignThemeModes.Light)
+        member store.Theme = store.CreateCVal(nameof store.Theme, ThemeMode.Light)
 
-        member store.AccentColor =
-            store.CreateCVal(nameof store.AccentColor, OfficeColor.Default)
+        member store.AccentColor = store.CreateCVal(nameof store.AccentColor, "#036ac4")
 
-        member store.LeftPaneWidth = store.CreateCVal(nameof store.LeftPaneWidth, 350)
-
-        member store.ExpandedNavGroupCount =
-            store.CreateCVal(nameof store.ExpandedNavGroupCount, 0)
+        member store.LeftPaneWidth = store.CreateCVal(nameof store.LeftPaneWidth, 410)
 
         member store.SelectedChannelItem =
             store.CreateCVal(nameof store.SelectedChannelItem, NotSelected)
@@ -120,17 +111,17 @@ module Types =
             store.CreateCVal(nameof store.CurrentIsFavorite, false)
 
         member store.CountItems = store.CreateCVal(nameof store.CountItems, 0)
+
         member store.ContentPageViewModel =
             store.CreateCVal(
                 nameof store.ContentPageViewModel,
-                {
-                    Title = ""
-                    Count = 0
-                    FeedItems = NotLoadedFeedItemsList
-                    SelectedItem = NotSelected
-                    IsSynchronizing = false
-                }
+                { Title = ""
+                  Count = 0
+                  FeedItems = NotLoadedFeedItemsList
+                  SelectedItem = NotSelected
+                  IsSynchronizing = false }
             )
+
         member store.SearchString = store.CreateCVal(nameof store.SearchString, "")
         member store.SearchEnabled = store.CreateCVal(nameof store.SearchEnabled, false)
         member store.Limit = store.CreateCVal(nameof store.Limit, 50)

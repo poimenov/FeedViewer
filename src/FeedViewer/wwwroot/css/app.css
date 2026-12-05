@@ -1,33 +1,112 @@
 ﻿@import '/_content/Microsoft.FluentUI.AspNetCore.Components/css/reboot.css';
 
 body {
-    --body-font: "Segoe UI Variable", "Segoe UI", sans-serif;
-    font-family: var(--body-font);
-    font-size: var(--type-ramp-base-font-size);
-    line-height: var(--type-ramp-base-line-height);
+    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-size: var(--fontSizeBase300);
+    line-height: var(--lineHeightBase300);
     margin: 0;
+    height: 100dvh;
+    overflow: hidden;
     -webkit-user-select: none; /* Safari */
     -ms-user-select: none; /* IE 10 and IE 11 */
     user-select: none; /* Standard syntax */
     cursor: default;    
 }
 
+#app,
+.app-shell {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.app-shell {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.app-header {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 50px;
+    height: 50px;
+    min-height: 0;
+    min-width: 0;
+    align-items: center;
+    overflow: visible;
+    background-color: var(--colorBrandBackground);
+    color: var(--colorNeutralForegroundOnBrand, #ffffff);
+}
+
+.app-header-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    height: 50px;
+    min-width: 0;
+    padding: 0 24px;
+}
+
+.app-header-content img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.app-header-spacer {
+    flex: 1 1 auto;
+}
+
+.app-header-content > fluent-button {
+    color: inherit;
+}
+
+.app-name {
+    font-size: 40px;
+    font-weight: bolder;
+    color: var(--colorBrandForeground2Hover);
+    text-decoration-line: none;
+    -webkit-text-stroke: 2px var(--colorBrandStroke2Contrast);
+}
+
+.scrollable-submenu fluent-menu-list {
+    max-height: 200px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    left: calc(100vw - var(--parent-width)) !important;
+    transform: translateX(-100%);
+}
+
 .main {
-    min-height: calc(100dvh - 86px);
-    color: var(--neutral-foreground-rest);
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    color: var(--colorNeutralForeground1);
     align-items: stretch !important;
 }
 
 .body-content {
+    flex: 1 1 auto;
     align-self: stretch;
-    height: calc(100dvh - 86px) !important;
+    min-width: 0;
+    min-height: 0;
     display: flex;
+    overflow: hidden;
 }
 
 .content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     padding: 2px;
     align-self: stretch !important;
-    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
 }
 
 #blazor-error-ui {
@@ -93,14 +172,24 @@ body {
 }
 
 footer {
-    background: var(--neutral-layer-4);
-    color: var(--neutral-foreground-rest);
+    display: flex;
+    flex: 0 0 36px;
+    background: var(--colorNeutralBackground3);
+    color: var(--colorNeutralForeground1);
     align-items: center;
     padding: 10px 10px;
 }
 
+.app-footer {
+    min-width: 0;
+}
+
+.app-footer a {
+    color: var(--colorBrandForeground1);
+}
+
 footer a {
-    color: var(--neutral-foreground-rest);
+    color: var(--colorNeutralForeground1);
     text-decoration: none;
 }
 
@@ -114,9 +203,18 @@ footer a:hover {
 }
 
 .navmenu {
-    height: calc(100dvh - 86px) !important;
+    --nav-bg-color: transparent;
+    --nav-bg-color-hover: var(--colorNeutralBackground1Hover);
+    flex: 0 0 auto;
+    height: 100%;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    background-color: var(--colorNeutralBackground1);
+}
+
+.navmenu fluent-nav {
+    background-color: transparent;
 }
 
 .channel-item {
@@ -127,16 +225,23 @@ footer a:hover {
     overflow: hidden;
     margin-right: 10px;
     cursor: pointer;
-    border: 1px solid var(--neutral-stroke-rest);
+    border: 1px solid var(--colorNeutralStroke1);
+    min-width: 370px;
+}
+
+.channel-item:hover {
+    border: 1px solid var(--colorBrandStroke1);
+    background-color: var(--colorBrandBackground2Hover);
 }
 
 .selected-channel-item {
-    border: 1px solid var(--accent-fill-rest);
+    border: 1px solid var(--colorBrandStroke1);
+    background-color: var(--colorBrandBackground2Pressed);
 }
 
 .channel-item-title {
     font-weight: bold;
-    color: var(--accent-fill-rest);
+    color: var(--colorBrandForeground1);
     max-height: 40px;
     width: 100%;
     overflow: hidden;

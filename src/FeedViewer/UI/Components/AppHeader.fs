@@ -1,0 +1,240 @@
+namespace FeedViewer.UI.Components
+
+module AppHeader =
+    open System.IO
+    open System.Linq
+    open Microsoft.Extensions.Options
+    open Microsoft.FluentUI.AspNetCore.Components
+    open Fun.Blazor
+    open FeedViewer.Infrastructure.Services
+    open FeedViewer.Infrastructure.AppSettings
+    open FeedViewer.Application.Types
+    open FeedViewer.UI.Components.UiComponents
+
+    let render =
+        html.inject
+            (fun
+                (store: IShareStore,
+                 hook: IComponentHook,
+                 options: IOptions<AppSettings>,
+                 exportImport: IExportImportService,
+                 services: IServices) ->
+                hook.AddInitializedTask(fun _ ->
+                    task {
+                        store.Limit.Publish options.Value.DefaultLimit
+                        let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
+                        store.Theme.Publish themeSettings.Mode
+                        store.AccentColor.Publish themeSettings.Color
+                    })
+
+                header {
+                    class' "app-header"
+
+                    div {
+                        class' "app-header-content"
+
+                        a {
+                            onclick (fun _ -> services.LinkOpeningService.OpenUrl "https://www.fluentui-blazor.net/")
+
+                            img {
+                                src AppSettings.FavIconFileName
+                                style { "height: 40px;cursor: pointer;" }
+                                title' $"FluentUI Blazor"
+                            }
+                        }
+
+                        FluentText'' {
+                            Weight TextWeight.Bold
+                            Size TextSize.Size600
+                            class' "app-name"
+                            title' $"v{typeof<AppSettings>.Assembly.GetName().Version}"
+
+                            AppSettings.ApplicationName
+                        }
+
+                        div { class' "app-header-spacer" }
+
+                        adapt {
+                            let! theme = store.Theme
+                            let! accentColor = store.AccentColor
+
+                            let colors =
+                                [ "Blue", "#036ac4"
+                                  "Indigo", "#4f6bed"
+                                  "Teal", "#008272"
+                                  "Cyan", "#038387"
+                                  "Purple", "#8764b8"
+                                  "Pink", "#c239b3"
+                                  "Green", "#107c10"
+                                  "Gold", "#986f0b"
+                                  "Orange", "#ca5010"
+                                  "Red", "#d13438" ]
+
+                            let colorItems =
+                                fragment {
+                                    for (label, accentHex) in colors do
+                                        FluentMenuItem'' {
+                                            role MenuItemRole.Radio
+                                            checked' (accentColor.ToLower() = accentHex.ToLower())
+
+                                            CheckedChanged(fun isChecked ->
+                                                task {
+                                                    if isChecked.GetValueOrDefault() then
+                                                        let! isDark = services.ThemeService.IsDarkModeAsync()
+                                                        let mode = if isDark then ThemeMode.Dark else ThemeMode.Light
+
+                                                        let newThemeSettings =
+                                                            ThemeSettings(Color = accentHex, Mode = mode)
+
+                                                        do! services.ThemeService.SetThemeAsync newThemeSettings
+                                                        store.AccentColor.Publish accentHex
+                                                })
+
+                                            FluentIcon'' {
+                                                slot' "start"
+                                                Value(Icons.Filled.Size20.RectangleLandscape())
+                                                style' $"color:{accentHex};"
+                                            }
+
+                                            label
+                                        }
+                                }
+
+                            FluentButton'' {
+                                Id "SettingsMenuButton"
+                                Appearance ButtonAppearance.Transparent
+                                IconStart(Icons.Regular.Size20.Settings())
+                                title' (string (services.Localizer["Settings"]))
+                            }
+
+                            FluentMenu'' {
+                                Trigger "SettingsMenuButton"
+
+                                FluentMenuList'' {
+
+                                    FluentMenuItem'' {
+                                        OnClick(fun _ ->
+                                            let folder =
+                                                services.OpenDialogService.OpenFolder(
+                                                    title = string (services.Localizer["SelectFolder"]),
+                                                    multiSelect = false
+                                                )
+
+                                            if folder.Any() then
+                                                Path.Combine(folder.First(), "FeedViewer.opml") |> exportImport.Export)
+
+                                        services.Localizer["Export"]
+
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Icons.Regular.Size20.ArrowExport())
+                                        }
+                                    }
+
+                                    FluentMenuItem'' {
+                                        OnClick(fun _ ->
+                                            let file =
+                                                services.OpenDialogService.OpenFile(
+                                                    title = string (services.Localizer["SelectOpmlFile"]),
+                                                    multiSelect = false,
+                                                    filters = [| ("Opml file", [| "opml" |]) |]
+                                                )
+
+                                            if file.Any() then
+                                                file.First() |> exportImport.Import
+
+                                            Async.StartWithContinuations(
+                                                services.ChannelReader.ReadAllChannelsAsync(),
+                                                (fun _ ->
+                                                    store.IsMenuOpen.Publish false
+                                                    store.IsMenuOpen.Publish true
+                                                    services.Navigation.NavigateTo "/channel/all"),
+                                                (fun ex -> printfn "%A" ex),
+                                                (fun _ -> ())
+                                            ))
+
+                                        services.Localizer["Import"]
+
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Icons.Regular.Size20.ArrowImport())
+                                        }
+                                    }
+
+                                    FluentMenuItem'' {
+                                        OnClick(fun _ ->
+                                            task {
+                                                let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
+
+                                                let nextMode =
+                                                    if themeSettings.Mode = ThemeMode.Dark then
+                                                        ThemeMode.Light
+                                                    else
+                                                        ThemeMode.Dark
+
+                                                let newThemeSettings =
+                                                    ThemeSettings(Color = themeSettings.Color, Mode = nextMode)
+
+                                                store.Theme.Publish nextMode
+                                                do! services.ThemeService.SetThemeAsync newThemeSettings
+                                            })
+
+                                        FluentIcon'' {
+                                            slot' "start"
+
+                                            Value(
+                                                if theme = ThemeMode.Dark then
+                                                    Icons.Regular.Size20.WeatherSunny() :> Icon
+                                                else
+                                                    Icons.Regular.Size20.WeatherMoon() :> Icon
+                                            )
+                                        }
+
+                                        span {
+                                            services.Localizer[if theme = ThemeMode.Dark then
+                                                                   "SwitchToLightMode"
+                                                               else
+                                                                   "SwitchToDarkMode"]
+                                        }
+                                    }
+
+                                    FluentMenuItem'' {
+                                        class' "scrollable-submenu"
+                                        MenuItems(colorItems)
+
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Icons.Regular.Size20.Color())
+                                        }
+
+                                        services.Localizer["AccentColor"]
+                                    }
+
+                                    FluentMenuItem'' {
+                                        OnClick(fun _ -> services.Navigation.NavigateTo "/feeds")
+                                        services.Localizer["OrganizeFeeds"]
+
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Icons.Regular.Size20.Rss())
+                                        }
+                                    }
+
+                                    FluentMenuItem'' {
+                                        OnClick(fun _ ->
+                                            services.LinkOpeningService.OpenUrl
+                                                "https://github.com/poimenov/FeedViewer")
+
+                                        services.Localizer["GitHub"]
+
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Github())
+                                        }
+                                    }
+
+                                }
+                            }
+                        }
+                    }
+                })

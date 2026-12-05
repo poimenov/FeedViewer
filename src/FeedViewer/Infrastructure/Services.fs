@@ -596,7 +596,7 @@ type ChannelReader
                     channels.GetAll()
                     |> Seq.map (fun c -> c.Id)
                     |> Seq.map readChannel
-                    |> Async.Parallel
+                    |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
 
                 return results |> Array.choose id
             }
@@ -621,7 +621,7 @@ type ChannelReader
                     channels.GetByGroupId(Some groupId)
                     |> Seq.map (fun c -> c.Id)
                     |> Seq.map readChannel
-                    |> Async.Parallel
+                    |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
 
                 return results |> Array.choose id
             }
@@ -633,7 +633,8 @@ type IServices =
     abstract member Navigation: NavigationManager
     abstract member Localizer: IStringLocalizer<SharedResources>
     abstract member OpenDialogService: IOpenDialogService
-    abstract member ToastService: IToastService
+    abstract member NotificationService: INotificationService
+    abstract member ThemeService: IThemeService
 
 type Services
     (
@@ -643,7 +644,8 @@ type Services
         navigation: NavigationManager,
         localizer: IStringLocalizer<SharedResources>,
         openDialogService: IOpenDialogService,
-        toastService: IToastService
+        notificationService: INotificationService,
+        themeService: IThemeService
     ) =
     interface IServices with
         member this.ChannelReader = channelReader
@@ -652,4 +654,5 @@ type Services
         member this.Navigation: NavigationManager = navigation
         member this.Localizer: IStringLocalizer<SharedResources> = localizer
         member this.OpenDialogService: IOpenDialogService = openDialogService
-        member this.ToastService: IToastService = toastService
+        member this.NotificationService: INotificationService = notificationService
+        member this.ThemeService: IThemeService = themeService
