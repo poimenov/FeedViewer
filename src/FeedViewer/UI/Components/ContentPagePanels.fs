@@ -14,17 +14,6 @@ module ContentPagePanels =
     open FeedViewer.Application
     open FeedViewer.UI.Components.UiComponents
 
-    // let getFluentIcon (channel: Channel option, size: IconSize) =
-    //     let sizePx = sprintf "%dpx" (int size)
-
-    //     FluentIcon'' {
-    //         Value(Icon.FromImageUrl(Navmenu.getIconPath channel))
-    //         style' $"height: {sizePx}; width: {sizePx};"
-    //     }
-
-    // let getFluentIcon20 (channel: Channel option) =
-    //     getFluentIcon (channel, IconSize.Size20)
-
     let feedListHeader
         (store: IShareStore)
         (dataAccess: IDataAccess)
@@ -94,8 +83,7 @@ module ContentPagePanels =
                     VerticalAlignment VerticalAlignment.Center
                     HorizontalGap "2px"
 
-                    input {
-                        type' "search"
+                    FluentTextInput'' {
                         placeholder (string (services.Localizer["Search"]))
                         style' "min-width: 150px;width: 100%;"
                         minlength 3
@@ -105,8 +93,9 @@ module ContentPagePanels =
                             if e.Key = "Enter" && searchEnabled then
                                 services.Navigation.NavigateTo $"/search/{searchString}")
 
+                        immediate true
                         value searchString
-                        oninput (fun e -> searchStringChanged (string e.Value))
+                        valueChanged (fun s -> searchStringChanged s)
                     }
 
                     FluentButton'' {

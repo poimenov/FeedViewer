@@ -9,6 +9,7 @@ module Dialogs =
     open FeedViewer.Domain.Models
     open FeedViewer.Application
     open FeedViewer.Application.Types
+    open FeedViewer.UI.Components.UiComponents
 
     type DialogData<'T>(data: 'T, localizer: IStringLocalizer<SharedResources>) =
         member val Data = data with get, set
@@ -25,22 +26,6 @@ module Dialogs =
         options.PreventDismissOnEscape <- true
         options.Data <- data
         options
-
-    let private textInput
-        (id: string)
-        (value: string)
-        (placeholder: string)
-        (readOnly: bool)
-        (onChanged: string -> unit)
-        =
-        html.blazor<FluentTextInput> (
-            ComponentAttrBuilder<FluentTextInput>()
-                .Add((fun x -> x.Id), id)
-                .Add((fun x -> x.Value), value)
-                .Add((fun x -> x.ValueChanged), EventCallback<string>(null, Action<string> onChanged))
-                .Add((fun x -> x.Placeholder), placeholder)
-                .Add((fun x -> x.ReadOnly), readOnly)
-        )
 
     type FeedGroupDialog() =
         inherit FunComponent()
@@ -61,7 +46,7 @@ module Dialogs =
                             FluentButton'' {
                                 Appearance ButtonAppearance.Primary
                                 disabled (String.IsNullOrWhiteSpace this.Content.Data.Name)
-                                OnClick(fun _ -> this.DialogInstance.CloseAsync(this.Content) |> ignore)
+                                OnClick(fun _ -> this.DialogInstance.CloseAsync this.Content |> ignore)
                                 string (this.Content.Localizer["Save"])
                             }
 
@@ -73,20 +58,20 @@ module Dialogs =
                         }
                     )
 
-                    FluentStack'' {
-                        Orientation Orientation.Horizontal
-                        VerticalAlignment VerticalAlignment.Center
-                        HorizontalGap "var(--spacingHorizontalS)"
+                    childContent (
+                        fragment {
+                            FluentTextInput'' {
+                                label (string (this.Content.Localizer["FolderName"]))
+                                value this.Content.Data.Name
+                                style' "width: 550px;"
+                                immediate true
 
-                        label {
-                            for' "folderName"
-                            string (this.Content.Localizer["FolderName"])
+                                valueChanged (fun (x: string) ->
+                                    this.Content.Data.Name <- x
+                                    this.StateHasChanged())
+                            }
                         }
-
-                        textInput "folderName" this.Content.Data.Name "" false (fun value ->
-                            this.Content.Data.Name <- value
-                            this.StateHasChanged())
-                    }
+                    )
                 }
             }
 
@@ -109,7 +94,7 @@ module Dialogs =
                             FluentButton'' {
                                 Appearance ButtonAppearance.Primary
                                 disabled (String.IsNullOrWhiteSpace this.Content.Data.Channel.Title)
-                                OnClick(fun _ -> this.DialogInstance.CloseAsync(this.Content) |> ignore)
+                                OnClick(fun _ -> this.DialogInstance.CloseAsync this.Content |> ignore)
                                 string (this.Content.Localizer["Save"])
                             }
 
@@ -121,40 +106,67 @@ module Dialogs =
                         }
                     )
 
-                    FluentStack'' {
-                        Orientation Orientation.Horizontal
-                        VerticalAlignment VerticalAlignment.Center
-                        HorizontalGap "var(--spacingHorizontalS)"
+                    childContent (
+                        fragment {
+                            FluentStack'' {
+                                Orientation Orientation.Vertical
 
-                        label {
-                            for' "title"
-                            style' "width: 50px;"
-                            string (this.Content.Localizer["Title"])
+                                FluentTextInput'' {
+                                    label (string (this.Content.Localizer["Url"]))
+                                    style' "width: 550px;"
+                                    value this.Content.Data.Channel.Url
+                                    readOnly true
+                                }
+
+                                FluentStack'' {
+                                    Orientation Orientation.Horizontal
+                                    VerticalAlignment VerticalAlignment.Center
+                                    HorizontalGap "var(--spacingHorizontalS)"
+
+                                    FluentTextInput'' {
+                                        label (string (this.Content.Localizer["Title"]))
+                                        style' "width: 250px;"
+                                        value this.Content.Data.Channel.Title
+                                        immediate true
+
+                                        valueChanged (fun (x: string) ->
+                                            this.Content.Data.Channel.Title <- x
+                                            this.StateHasChanged())
+                                    }
+
+                                    FluentSelect''<ChannelGroup, int> {
+                                        label' (string (this.Content.Localizer["Folder"]))
+                                        Width "250px"
+                                        Items this.Content.Data.Groups
+                                        OptionValue(fun x -> if isNull (box x) then 0 else x.Id)
+                                        OptionText(fun x -> if isNull (box x) then "" else x.Name)
+                                        Value(this.Content.Data.Channel.GroupId |> Option.defaultValue 0)
+
+                                        ValueChanged(fun (id: int) ->
+                                            let newGroupId =
+                                                match id with
+                                                | 0 -> None
+                                                | _ -> Some id
+
+                                            this.Content.Data.Channel.GroupId <- newGroupId)
+                                    }
+                                }
+                            }
                         }
-
-                        textInput "title" this.Content.Data.Channel.Title "" false (fun value ->
-                            this.Content.Data.Channel.Title <- value
-                            this.StateHasChanged())
-                    }
-
-                    FluentStack'' {
-                        Orientation Orientation.Horizontal
-                        VerticalAlignment VerticalAlignment.Center
-                        HorizontalGap "var(--spacingHorizontalS)"
-
-                        label {
-                            for' "url"
-                            style' "width: 50px;"
-                            string (this.Content.Localizer["Url"])
-                        }
-
-                        textInput "url" this.Content.Data.Channel.Url "" true ignore
-                    }
+                    )
                 }
             }
 
     type AddFeedDialog() =
         inherit FunComponent()
+
+        let isUrlValid (input: string) =
+            if String.IsNullOrWhiteSpace input then
+                false
+            else
+                match System.Uri.TryCreate(input, UriKind.Absolute) with
+                | true, uri -> uri.Scheme = "http" || uri.Scheme = "https"
+                | false, _ -> false
 
         [<CascadingParameter>]
         member val DialogInstance = Unchecked.defaultof<IDialogInstance> with get, set
@@ -173,7 +185,7 @@ module Dialogs =
                             FluentButton'' {
                                 Appearance ButtonAppearance.Primary
                                 disabled (not this.IsValid)
-                                OnClick(fun _ -> this.DialogInstance.CloseAsync(this.Content) |> ignore)
+                                OnClick(fun _ -> this.DialogInstance.CloseAsync this.Content |> ignore)
                                 string (this.Content.Localizer["Save"])
                             }
 
@@ -185,17 +197,19 @@ module Dialogs =
                         }
                     )
 
-                    FluentStack'' {
-                        Orientation Orientation.Horizontal
-                        VerticalAlignment VerticalAlignment.Center
-                        HorizontalGap "var(--spacingHorizontalS)"
+                    childContent (
+                        FluentTextInput'' {
+                            label (string (this.Content.Localizer["Url"]))
+                            style' "width: 550px;"
+                            value this.Content.Data
+                            immediate true
+                            textInputType TextInputType.Url
 
-                        label {
-                            for' "url"
-                            string (this.Content.Localizer["Url"])
+                            valueChanged (fun (x: string) ->
+                                this.IsValid <- isUrlValid x
+                                this.Content.Data <- x
+                                this.StateHasChanged())
                         }
-
-                        textInput "url" this.Content.Data "" true ignore
-                    }
+                    )
                 }
             }

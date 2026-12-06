@@ -12,6 +12,7 @@ module OrganizeFeeds =
     open FeedViewer.Application
     open FeedViewer.UI.Dialogs.Dialogs
     open FeedViewer.UI.Components.Navmenu
+    open FeedViewer.UI.Components.UiComponents
 
     let createOrganizeFeedsPage =
         html.inject
@@ -24,7 +25,7 @@ module OrganizeFeeds =
                 hook.AddInitializedTask(fun () ->
                     task {
                         store.FeedGroups.Publish(LoadedChannelGroupList(dataAccess.ChannelsGroups.GetAll()))
-
+                        store.SelectedFeedGroup.Publish NotSelectedGroup
                         store.FeedChannels.Publish(LoadedChannelsList(dataAccess.Channels.GetByGroupId None))
                     })
 
@@ -80,43 +81,25 @@ module OrganizeFeeds =
                             FluentGridItem'' {
                                 Xs 12
 
-                                FluentStack'' {
-                                    Orientation Orientation.Horizontal
-                                    VerticalAlignment VerticalAlignment.Center
-                                    HorizontalGap "var(--spacingHorizontalS)"
+                                FluentSelect''<ChannelGroup, int> {
+                                    Label(string (services.Localizer["Folders"]))
+                                    LabelPosition LabelPosition.Before
+                                    LabelWidth "60px"
+                                    Items folders
+                                    OptionValue(fun x -> if isNull (box x) then 0 else x.Id)
+                                    OptionText(fun x -> if isNull (box x) then "" else x.Name)
+                                    Value selectedFolderId
 
-                                    label {
-                                        for' "folderSelect"
-                                        style' "font-weight: bold;"
-                                        string (services.Localizer["Folders"])
-                                    }
+                                    ValueChanged(fun (id: int) ->
+                                        match folders |> List.tryFind (fun folder -> folder.Id = id) with
+                                        | Some group ->
+                                            let groupId = PageUtilities.getFolderGroupId (SelectedGroup group)
+                                            store.SelectedFeedGroup.Publish(SelectedGroup group)
 
-                                    select {
-                                        id "folderSelect"
-                                        style' "width: 200px;"
-                                        value (string selectedFolderId)
-
-                                        onchange (fun e ->
-                                            let id = Convert.ToInt32 e.Value
-
-                                            match folders |> List.tryFind (fun folder -> folder.Id = id) with
-                                            | Some group ->
-                                                let groupId = PageUtilities.getFolderGroupId (SelectedGroup group)
-
-                                                store.FeedChannels.Publish(
-                                                    LoadedChannelsList(dataAccess.Channels.GetByGroupId(groupId))
-                                                )
-
-                                                store.SelectedFeedGroup.Publish(SelectedGroup group)
-                                            | None -> ())
-
-                                        for folder in folders do
-                                            option {
-                                                value (string folder.Id)
-                                                selected (folder.Id = selectedFolderId)
-                                                folder.Name
-                                            }
-                                    }
+                                            store.FeedChannels.Publish(
+                                                LoadedChannelsList(dataAccess.Channels.GetByGroupId groupId)
+                                            )
+                                        | None -> ())
                                 }
                             }
 
@@ -140,7 +123,7 @@ module OrganizeFeeds =
                                                 let options =
                                                     createDialogOptions
                                                         (string (services.Localizer["AddNewFolder"]))
-                                                        "160px"
+                                                        "220px"
                                                         (box data)
 
                                                 let! result =
@@ -184,7 +167,7 @@ module OrganizeFeeds =
                                                     let options =
                                                         createDialogOptions
                                                             (string (services.Localizer["EditFolder"]))
-                                                            "160px"
+                                                            "220px"
                                                             (box data)
 
                                                     let! result =
@@ -241,8 +224,8 @@ module OrganizeFeeds =
                                                         dialogs.ShowConfirmationAsync(
                                                             confirmMessage,
                                                             string (services.Localizer["Delete"]),
-                                                            string (services.Localizer["Cancel"]),
-                                                            string (services.Localizer["RemoveCurrentFolder"])
+                                                            string (services.Localizer["RemoveCurrentFolder"]),
+                                                            string (services.Localizer["Cancel"])
                                                         )
                                                         |> Async.AwaitTask
 
@@ -273,7 +256,7 @@ module OrganizeFeeds =
                                                 let options =
                                                     createDialogOptions
                                                         (string (services.Localizer["AddFeedToCurrentFolder"]))
-                                                        "160px"
+                                                        "220px"
                                                         (box data)
 
                                                 let! result =
@@ -387,7 +370,7 @@ module OrganizeFeeds =
                                                             let options =
                                                                 createDialogOptions
                                                                     (string (services.Localizer["EditFeedChannel"]))
-                                                                    "200px"
+                                                                    "300px"
                                                                     (box data)
 
                                                             let! result =
@@ -406,6 +389,22 @@ module OrganizeFeeds =
                                                                             resultData.Data.Channel.GroupId
                                                                     )
                                                                 )
+
+                                                                let groupId =
+                                                                    resultData.Data.Channel.GroupId
+                                                                    |> Option.defaultValue 0
+
+                                                                let group =
+                                                                    match groupId with
+                                                                    | 0 -> NotSelectedGroup
+                                                                    | x ->
+                                                                        SelectedGroup(
+                                                                            folders
+                                                                            |> List.filter (fun x -> x.Id = groupId)
+                                                                            |> List.head
+                                                                        )
+
+                                                                store.SelectedFeedGroup.Publish group
 
                                                                 updateNavigation ()
                                                         })
@@ -432,8 +431,8 @@ module OrganizeFeeds =
                                                                     + ". "
                                                                     + string (services.Localizer["AreYouSure"]),
                                                                     string (services.Localizer["Delete"]),
-                                                                    string (services.Localizer["Cancel"]),
-                                                                    string (services.Localizer["RemoveCurrentFeed"])
+                                                                    string (services.Localizer["RemoveCurrentFeed"]),
+                                                                    string (services.Localizer["Cancel"])
                                                                 )
                                                                 |> Async.AwaitTask
 

@@ -6,11 +6,13 @@ module UiComponents =
     open Microsoft.JSInterop
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
+    open Fun.Blazor.Operators
     open FSharp.Data.Adaptive
     open FeedViewer.Domain.Models
     open FeedViewer.Application
     open FeedViewer.Infrastructure.Services
     open FeedViewer.Application.Types
+    open Microsoft.AspNetCore.Components.Web
 
     type OpenLinkProvider(linkOpeningService: ILinkOpeningService) =
         [<JSInvokable>]
@@ -136,3 +138,134 @@ module UiComponents =
                     }
                 }
             }
+
+    let inline private param (name: string) (value: 'T) =
+        AttrRenderFragment(fun _ builder index ->
+            builder.AddComponentParameter(index, name, box value)
+            index + 1)
+
+    type FluentTextInput'() =
+        inherit ComponentBuilder<FluentTextInput>()
+
+        [<CustomOperation("value")>]
+        member inline _.value([<InlineIfLambda>] render: AttrRenderFragment, v: string) = render ==> param "Value" v
+
+        [<CustomOperation("valueChanged")>]
+        member inline _.valueChanged([<InlineIfLambda>] render: AttrRenderFragment, fn: string -> unit) =
+            render ==> html.callback ("ValueChanged", fn)
+
+        [<CustomOperation("placeholder")>]
+        member inline _.placeholder([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Placeholder" v
+
+        [<CustomOperation("label")>]
+        member inline _.label([<InlineIfLambda>] render: AttrRenderFragment, v: string) = render ==> param "Label" v
+
+        [<CustomOperation("appearance")>]
+        member inline _.appearance([<InlineIfLambda>] render: AttrRenderFragment, v: TextInputAppearance) =
+            render ==> param "Appearance" v
+
+        [<CustomOperation("disabled")>]
+        member inline _.disabled([<InlineIfLambda>] render: AttrRenderFragment, v: bool) = render ==> param "Disabled" v
+
+        [<CustomOperation("readOnly")>]
+        member inline _.readOnly([<InlineIfLambda>] render: AttrRenderFragment, v: bool) = render ==> param "ReadOnly" v
+
+        [<CustomOperation("textInputType")>]
+        member inline _.appearance([<InlineIfLambda>] render: AttrRenderFragment, v: TextInputType) =
+            render ==> param "TextInputType" v
+
+        [<CustomOperation("style'")>]
+        member inline _.style'([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Style" v
+
+        [<CustomOperation("class'")>]
+        member inline _.class'([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Class" v
+
+        [<CustomOperation("onkeydown")>]
+        member inline _.onkeydown([<InlineIfLambda>] render: AttrRenderFragment, fn: KeyboardEventArgs -> unit) =
+            render ==> html.callback("onkeydown", fn)
+            
+        [<CustomOperation("minlength")>]
+        member inline _.minlength([<InlineIfLambda>] render: AttrRenderFragment, v: int) =
+            render ==> param "MinLength" v
+
+        [<CustomOperation("maxlength")>]
+        member inline _.maxlength([<InlineIfLambda>] render: AttrRenderFragment, v: int) =
+            render ==> param "MaxLength" v            
+
+        [<CustomOperation("immediate")>]
+        member inline _.immediate([<InlineIfLambda>] render: AttrRenderFragment, v: bool) =
+            render ==> param "Immediate" v            
+
+    let FluentTextInput'' = FluentTextInput'()
+
+    type FluentSelect'<'TOption, 'TValue>() =
+        inherit ComponentBuilder<FluentSelect<'TOption, 'TValue>>()
+
+        [<CustomOperation("style'")>]
+        member inline _.style'([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Style" v
+
+        [<CustomOperation("class'")>]
+        member inline _.class'([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Class" v
+
+        [<CustomOperation("label'")>]
+        member inline _.label'([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Label" v
+
+        [<CustomOperation("Items")>]
+        member inline _.Items([<InlineIfLambda>] render: AttrRenderFragment, items: seq<'TOption>) =
+            render ==> param "Items" items
+
+        [<CustomOperation("OptionValue")>]
+        member inline _.OptionValue([<InlineIfLambda>] render: AttrRenderFragment, fn: 'TOption -> 'TValue) =
+            render ==> param "OptionValue" (Func<'TOption, 'TValue>(fn))
+
+        [<CustomOperation("OptionText")>]
+        member inline _.OptionText([<InlineIfLambda>] render: AttrRenderFragment, fn: 'TOption -> string) =
+            render ==> param "OptionText" (Func<'TOption, string>(fn))
+
+        [<CustomOperation("Value")>]
+        member inline _.Value([<InlineIfLambda>] render: AttrRenderFragment, v: 'TValue) =
+            render ==> param "Value" v
+
+        [<CustomOperation("ValueChanged")>]
+        member inline _.ValueChanged([<InlineIfLambda>] render: AttrRenderFragment, fn: 'TValue -> unit) =
+            render ==> html.callback("ValueChanged", fn)
+
+        [<CustomOperation("Appearance")>]
+        member inline _.Appearance([<InlineIfLambda>] render: AttrRenderFragment, v: ListAppearance) =
+            render ==> param "Appearance" v
+
+        [<CustomOperation("Disabled")>]
+        member inline _.Disabled([<InlineIfLambda>] render: AttrRenderFragment, v: bool) =
+            render ==> param "Disabled" (Nullable<bool>(v))
+
+        [<CustomOperation("Width")>]
+        member inline _.Width([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Width" v
+
+        [<CustomOperation("Height")>]
+        member inline _.Height([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Height" v
+
+        [<CustomOperation("Label")>]
+        member inline _.Label([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "Label" v
+
+        [<CustomOperation("LabelPosition")>]
+        member inline _.LabelPosition([<InlineIfLambda>] render: AttrRenderFragment, v: LabelPosition) =
+            render ==> param "LabelPosition" (Nullable<LabelPosition>(v))
+
+        [<CustomOperation("LabelWidth")>]
+        member inline _.LabelWidth([<InlineIfLambda>] render: AttrRenderFragment, v: string) =
+            render ==> param "LabelWidth" v
+
+
+
+    let FluentSelect''<'TOption, 'TValue> = FluentSelect'<'TOption, 'TValue>()
+
+

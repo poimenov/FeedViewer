@@ -114,6 +114,7 @@ module Navmenu =
                                 Title "Toggle navigation"
                                 Appearance ButtonAppearance.Transparent
                                 width "200px"
+
                                 OnClick(fun _ ->
                                     task {
                                         if isMenuOpen then
@@ -121,6 +122,7 @@ module Navmenu =
 
                                         setIsMenuOpen (not isMenuOpen)
                                     })
+
                                 IconStart(Icons.Regular.Size20.Navigation())
                             }
                         }
@@ -135,6 +137,8 @@ module Navmenu =
                                         Href "/channel/all"
                                         Match NavLinkMatch.All
                                         IconRest(Icons.Regular.Size20.Document())
+                                        Tooltip(string services.Localizer["All"])
+
                                         string (services.Localizer["All"])
                                     }
 
@@ -142,6 +146,8 @@ module Navmenu =
                                         Href "/channel/starred"
                                         Match NavLinkMatch.Prefix
                                         IconRest(Icons.Regular.Size20.Star())
+                                        Tooltip(string services.Localizer["Favorites"])
+
                                         string (services.Localizer["Favorites"])
                                     }
 
@@ -149,6 +155,8 @@ module Navmenu =
                                         Href "/channel/readlater"
                                         Match NavLinkMatch.Prefix
                                         IconRest(Icons.Regular.Size20.Flag())
+                                        Tooltip(string services.Localizer["ReadLater"])
+
                                         string (services.Localizer["ReadLater"])
                                     }
 
@@ -156,6 +164,8 @@ module Navmenu =
                                         Href "/channel/recentlyread"
                                         Match NavLinkMatch.Prefix
                                         IconRest(Icons.Regular.Size20.Clock())
+                                        Tooltip(string services.Localizer["RecentlyRead"])
+
                                         string (services.Localizer["RecentlyRead"])
                                     }
 
