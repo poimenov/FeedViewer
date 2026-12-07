@@ -63,7 +63,7 @@ module Dialogs =
                             FluentTextInput'' {
                                 label (string (this.Content.Localizer["FolderName"]))
                                 value this.Content.Data.Name
-                                style' "width: 550px;"
+                                style' "width: 100%;"
                                 immediate true
 
                                 valueChanged (fun (x: string) ->
@@ -113,7 +113,7 @@ module Dialogs =
 
                                 FluentTextInput'' {
                                     label (string (this.Content.Localizer["Url"]))
-                                    style' "width: 550px;"
+                                    style' "width: 100%;"
                                     value this.Content.Data.Channel.Url
                                     readOnly true
                                 }
@@ -125,7 +125,7 @@ module Dialogs =
 
                                     FluentTextInput'' {
                                         label (string (this.Content.Localizer["Title"]))
-                                        style' "width: 250px;"
+                                        style' "width: 50%;"
                                         value this.Content.Data.Channel.Title
                                         immediate true
 
@@ -136,7 +136,7 @@ module Dialogs =
 
                                     FluentSelect''<ChannelGroup, int> {
                                         label' (string (this.Content.Localizer["Folder"]))
-                                        Width "250px"
+                                        style' "width: 50%;"
                                         Items this.Content.Data.Groups
                                         OptionValue(fun x -> if isNull (box x) then 0 else x.Id)
                                         OptionText(fun x -> if isNull (box x) then "" else x.Name)
@@ -200,7 +200,7 @@ module Dialogs =
                     childContent (
                         FluentTextInput'' {
                             label (string (this.Content.Localizer["Url"]))
-                            style' "width: 550px;"
+                            style' "width: 100%;"
                             value this.Content.Data
                             immediate true
                             textInputType TextInputType.Url

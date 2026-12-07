@@ -122,6 +122,7 @@ module UiComponents =
             adapt {
                 FluentDialogBody'' {
                     TitleTemplate this.DialogInstance.Options.Header.Title
+                    class' "navmenu"
 
                     FluentNav'' {
                         Width "100%"

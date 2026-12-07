@@ -41,7 +41,7 @@ CREATE TABLE "ItemCategories" (
     "ChannelItemId" INTEGER NOT NULL,
     "CategoryId" INTEGER NOT NULL,
     CONSTRAINT "FK_ItemCategories_Categories_CategoryId" FOREIGN KEY ("CategoryId") REFERENCES "Categories" ("Id") ON DELETE CASCADE,
-    CONSTRAINT "FK_ItemCategories_ChannelItems_ChannelItemId" FOREIGN KEY ("ChannelItemId") REFERENCES "ChannelItems" ("Id")
+    CONSTRAINT "FK_ItemCategories_ChannelItems_ChannelItemId" FOREIGN KEY ("ChannelItemId") REFERENCES "ChannelItems" ("Id") ON DELETE CASCADE
 );
 
 CREATE INDEX "IX_ChannelItems_ChannelId" ON "ChannelItems" ("ChannelId");

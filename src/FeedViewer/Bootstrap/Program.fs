@@ -41,8 +41,9 @@ let main args =
 
     builder.Services.AddSingleton<IConfiguration> configuration |> ignore
     builder.Services.Configure<AppSettings> configuration |> ignore
-    builder.Services.AddSingleton<IPlatformService, PlatformService>() |> ignore
-    builder.Services.AddSingleton<IProcessService, ProcessService>() |> ignore
+
+    builder.Services.AddSingleton<IProcessLauncher, ProcessLauncherService>()
+    |> ignore
 
     builder.Services.AddSingleton<ILinkOpeningService, LinkOpeningService>()
     |> ignore
@@ -89,7 +90,6 @@ let main args =
     let minWindowWidth = 1024
     let minWindowHeight = 768
 
-    // customize window
     application.MainWindow
         .SetMinWidth(minWindowWidth)
         .SetMinHeight(minWindowHeight)
@@ -97,7 +97,10 @@ let main args =
         .SetIconFile(Path.Combine(AppSettings.WwwRootFolderName, AppSettings.FavIconFileName))
         .SetTitle(AppSettings.ApplicationName)
         .RegisterWindowClosingHandler(fun _ _ ->
-            application.Services.GetRequiredService<IChannelItems>().Delete()
+            match application.Services.GetRequiredService<IChannelItems>().Delete() with
+            | Ok() -> ()
+            | Error ex -> logger.LogError(ex, "Error deleting marked items on window closing")
+
             false)
     |> ignore
 

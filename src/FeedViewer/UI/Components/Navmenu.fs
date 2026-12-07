@@ -5,6 +5,7 @@ module Navmenu =
     open System.IO
     open Microsoft.AspNetCore.Components.Routing
     open Microsoft.FluentUI.AspNetCore.Components
+    open Microsoft.Extensions.Logging
     open FSharp.Data.Adaptive
     open Fun.Blazor
     open FeedViewer.Domain.Models
@@ -40,6 +41,7 @@ module Navmenu =
             let sizePx = sprintf "%dpx" (int IconSize.Size20)
 
             FluentNavItem'' {
+                key $"nav-channel-{c.Id}"
                 Href $"/channel/{c.Id}"
                 Tooltip c.Title
                 Match NavLinkMatch.Prefix
@@ -60,7 +62,13 @@ module Navmenu =
 
     let createNavigationMenu =
         html.injectWithNoKey
-            (fun (store: IShareStore, hook: IComponentHook, dataAccess: IDataAccess, services: IServices) ->
+            (fun (store: IShareStore, hook: IComponentHook, services: IServices, logger: ILogger<IServices>) ->
+                let showDbError (ex: exn, message: string) =
+                    logger.LogError(ex, message)
+
+                    services.NotificationService.ShowErrorToastAsync("Error", ex.Message, Nullable<int>(), null, null)
+                    |> ignore
+
                 hook.AddInitializedTask(fun () ->
                     task {
                         Async.StartWithContinuations(
@@ -70,15 +78,7 @@ module Navmenu =
                                     PageUtilities.getChannelIdRoute store.CurrentChannelId.Value
                                 )),
                             (fun ex ->
-                                services.NotificationService.ShowErrorToastAsync(
-                                    "Error",
-                                    ex.Message,
-                                    Nullable<int>(),
-                                    null,
-                                    null
-                                )
-                                |> ignore
-
+                                showDbError (ex, "Error reading all channels on navigation initialization")
                                 services.Navigation.NavigateTo "/channel/all"),
                             (fun _ -> ())
                         )
@@ -87,9 +87,35 @@ module Navmenu =
                 let navCategoryExpanded = cval false
                 let mutable navMenuRef: FluentNav = Unchecked.defaultof<FluentNav>
 
+                let getChannelsByGroup groupId =
+                    match services.DataAccess.Channels.GetByGroupId groupId with
+                    | Ok ch -> ch
+                    | Error ex ->
+                        showDbError (ex, $"Error loading channels for navigation menu (GroupId={groupId})")
+                        []
+
+                let menuData =
+                    store.NavMenuVersion
+                    |> AVal.map (fun _ ->
+                        let groups =
+                            match services.DataAccess.ChannelsGroups.GetAll() with
+                            | Ok g -> g
+                            | Error ex ->
+                                showDbError (ex, "Error loading channel groups for navigation menu")
+                                []
+
+                        let grouped =
+                            groups
+                            |> List.map (fun g -> g, getChannelsByGroup (Some g.Id))
+
+                        let ungrouped = getChannelsByGroup None
+                        grouped, ungrouped)
+
                 adaptiview () {
+                    let! menuVersion = store.NavMenuVersion
+                    let! groupedChannels, ungroupedChannels = menuData
                     let! isMenuOpen, setIsMenuOpen = store.IsMenuOpen.WithSetter()
-                    let! isNavCategoryExpanded, setIsNavCategoryExpanded = navCategoryExpanded.WithSetter() // cval(false).WithSetter()
+                    let! isNavCategoryExpanded, setIsNavCategoryExpanded = navCategoryExpanded.WithSetter()
 
                     let styleWidth =
                         if isNavCategoryExpanded then
@@ -101,7 +127,7 @@ module Navmenu =
                         class' "navmenu"
 
                         style' (
-                            if store.IsMenuOpen.Value then
+                            if isMenuOpen then
                                 styleWidth
                             else
                                 "width: 50px;"
@@ -128,6 +154,7 @@ module Navmenu =
                         }
 
                         FluentNav'' {
+                            key $"fluent-nav-{menuVersion}"
                             Width "200px"
                             UseSingleExpanded true
 
@@ -170,17 +197,18 @@ module Navmenu =
                                     }
 
                                     yield!
-                                        dataAccess.ChannelsGroups.GetAll()
-                                        |> Seq.map (fun g ->
+                                        groupedChannels
+                                        |> Seq.map (fun (g, channels) ->
                                             FluentNavCategory'' {
+                                                key $"nav-group-{g.Id}"
                                                 Title g.Name
                                                 Tooltip g.Name
                                                 IconRest(Icons.Regular.Size20.Folder())
                                                 ExpandedChanged(fun expanded -> setIsNavCategoryExpanded expanded)
-                                                yield! dataAccess.Channels.GetByGroupId(Some g.Id) |> getNavLinks
+                                                yield! getNavLinks channels
                                             })
 
-                                    yield! dataAccess.Channels.GetByGroupId None |> getNavLinks
+                                    yield! getNavLinks ungroupedChannels
                                 }
                             )
 

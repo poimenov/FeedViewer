@@ -4,6 +4,7 @@ module ContentPagePanels =
     open System.Linq
     open Microsoft.AspNetCore.Components.Web.Virtualization
     open Microsoft.FluentUI.AspNetCore.Components
+    open Microsoft.Extensions.Logging
     open Microsoft.JSInterop
     open FSharp.Data.Adaptive
     open Fun.Blazor
@@ -14,10 +15,17 @@ module ContentPagePanels =
     open FeedViewer.Application
     open FeedViewer.UI.Components.UiComponents
 
+    let private getChannelSafe (dataAccess: IDataAccess) (logger: ILogger) (channelId: int) : Channel option =
+        match dataAccess.Channels.Get channelId with
+        | Ok ch -> ch
+        | Error ex ->
+            logger.LogError(ex, "Database error getting channel Id={ChannelId}", channelId)
+            None
+
     let feedListHeader
         (store: IShareStore)
-        (dataAccess: IDataAccess)
         (services: IServices)
+        (logger: ILogger)
         (actionHandler: IChannelItemActionHandler)
         (title: string)
         (count: int)
@@ -43,7 +51,8 @@ module ContentPagePanels =
                 | ReadLater -> Icons.Regular.Size20.Flag()
                 | Starred -> Icons.Regular.Size20.Star()
                 | RecentlyRead -> Icons.Regular.Size20.Clock()
-                | ByChannelId channelId -> dataAccess.Channels.Get channelId |> Navmenu.getChannelIcon20
+                | ByChannelId channelId ->
+                    getChannelSafe services.DataAccess logger channelId |> Navmenu.getChannelIcon20
                 | ByGroupId _ -> Icons.Regular.Size20.Folder()
                 | ByCategoryId _ -> Icons.Regular.Size20.Bookmark()
                 | BySearchString _ -> Icons.Regular.Size20.Search()
@@ -136,8 +145,8 @@ module ContentPagePanels =
 
     let selectedItemHeader
         (store: IShareStore)
-        (dataAccess: IDataAccess)
         (services: IServices)
+        (logger: ILogger)
         (actionHandler: IChannelItemActionHandler)
         (getCount: ChannelId -> int)
         =
@@ -154,7 +163,7 @@ module ContentPagePanels =
                 | NotSelected -> ()
                 | Selected item ->
                     let link = item.Link |> Option.defaultValue "#"
-                    let channel = dataAccess.Channels.Get item.ChannelId
+                    let channel = getChannelSafe services.DataAccess logger item.ChannelId
 
                     let setRead (channelItem: ChannelItem) =
                         let state = actionHandler.SetRead(channelItem, true)
@@ -281,8 +290,20 @@ module ContentPagePanels =
 
                             OnClick(fun _ ->
                                 task {
+                                    let categories =
+                                        match services.DataAccess.Categories.GetByChannelItemId item.Id with
+                                        | Ok cats -> cats
+                                        | Error ex ->
+                                            logger.LogError(
+                                                ex,
+                                                "Database error getting categories for item Id={ItemId}",
+                                                item.Id
+                                            )
+
+                                            []
+
                                     let options = DialogOptions()
-                                    options.Data <- box (dataAccess.Categories.GetByChannelItemId item.Id)
+                                    options.Data <- box categories
                                     options.Header.Title <- string (services.Localizer["Categories"])
                                     options.Alignment <- DialogAlignment.End
                                     options.Width <- "260px"
@@ -295,7 +316,12 @@ module ContentPagePanels =
             }
         }
 
-    let feedItemsPane (store: IShareStore) (dataAccess: IDataAccess) (services: IServices) (loadMore: unit -> unit) =
+    let feedItemsPane
+        (store: IShareStore)
+        (services: IServices)
+        (logger: ILogger)
+        (loadMore: unit -> unit)
+        =
         div {
             class' "channel-item-content"
             style' "height: calc(100% - 108px);padding: 8px;box-sizing: border-box;"
@@ -312,7 +338,8 @@ module ContentPagePanels =
                     | NotLoadedFeedItemsList -> []
                     | LoadedFeedItemsList items -> items
 
-                let channel (item: ChannelItem) = dataAccess.Channels.Get item.ChannelId
+                let channel (item: ChannelItem) =
+                    getChannelSafe services.DataAccess logger item.ChannelId
 
                 let channelName (item: ChannelItem) =
                     channel item |> Option.map (fun c -> c.Title) |> Option.defaultValue ""

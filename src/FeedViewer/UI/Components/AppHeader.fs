@@ -1,9 +1,11 @@
 namespace FeedViewer.UI.Components
 
 module AppHeader =
+    open System
     open System.IO
     open System.Linq
     open Microsoft.Extensions.Options
+    open Microsoft.Extensions.Logging
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
     open FeedViewer.Infrastructure.Services
@@ -16,12 +18,12 @@ module AppHeader =
             (fun
                 (store: IShareStore,
                  hook: IComponentHook,
-                 options: IOptions<AppSettings>,
                  exportImport: IExportImportService,
-                 services: IServices) ->
+                 services: IServices,
+                 logger: ILogger<IServices>) ->
                 hook.AddInitializedTask(fun _ ->
                     task {
-                        store.Limit.Publish options.Value.DefaultLimit
+                        store.Limit.Publish services.Options.Value.DefaultLimit
                         let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
                         store.Theme.Publish themeSettings.Mode
                         store.AccentColor.Publish themeSettings.Color
@@ -121,7 +123,21 @@ module AppHeader =
                                                 )
 
                                             if folder.Any() then
-                                                Path.Combine(folder.First(), "FeedViewer.opml") |> exportImport.Export)
+                                                let path = Path.Combine(folder.First(), "FeedViewer.opml")
+
+                                                match exportImport.Export path with
+                                                | Ok() -> ()
+                                                | Error ex ->
+                                                    logger.LogError(ex, "Error exporting OPML to {Path}", path)
+
+                                                    services.NotificationService.ShowErrorToastAsync(
+                                                        "Error",
+                                                        ex.Message,
+                                                        Nullable<int>(),
+                                                        null,
+                                                        null
+                                                    )
+                                                    |> ignore)
 
                                         services.Localizer["Export"]
 
@@ -141,17 +157,36 @@ module AppHeader =
                                                 )
 
                                             if file.Any() then
-                                                file.First() |> exportImport.Import
+                                                let path = file.First()
 
-                                            Async.StartWithContinuations(
-                                                services.ChannelReader.ReadAllChannelsAsync(),
-                                                (fun _ ->
-                                                    store.IsMenuOpen.Publish false
-                                                    store.IsMenuOpen.Publish true
-                                                    services.Navigation.NavigateTo "/channel/all"),
-                                                (fun ex -> printfn "%A" ex),
-                                                (fun _ -> ())
-                                            ))
+                                                match exportImport.Import path with
+                                                | Ok() ->
+                                                    Async.StartWithContinuations(
+                                                        services.ChannelReader.ReadAllChannelsAsync(),
+                                                        (fun _ ->
+                                                            store.IsMenuOpen.Publish false
+                                                            store.IsMenuOpen.Publish true
+                                                            services.Navigation.NavigateTo "/channel/all"),
+                                                        (fun ex ->
+                                                            logger.LogError(
+                                                                ex,
+                                                                "Error reading channels after OPML import"
+                                                            )
+
+                                                            printfn "%A" ex),
+                                                        (fun _ -> ())
+                                                    )
+                                                | Error ex ->
+                                                    logger.LogError(ex, "Error importing OPML from {Path}", path)
+
+                                                    services.NotificationService.ShowErrorToastAsync(
+                                                        "Error",
+                                                        ex.Message,
+                                                        Nullable<int>(),
+                                                        null,
+                                                        null
+                                                    )
+                                                    |> ignore)
 
                                         services.Localizer["Import"]
 

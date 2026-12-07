@@ -125,3 +125,4 @@ module Types =
         member store.SearchString = store.CreateCVal(nameof store.SearchString, "")
         member store.SearchEnabled = store.CreateCVal(nameof store.SearchEnabled, false)
         member store.Limit = store.CreateCVal(nameof store.Limit, 50)
+        member store.NavMenuVersion = store.CreateCVal(nameof store.NavMenuVersion, 0)

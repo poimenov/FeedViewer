@@ -4,6 +4,7 @@ module ContentPage =
     open System.Linq
     open System.Threading.Tasks
     open Microsoft.FluentUI.AspNetCore.Components
+    open Microsoft.Extensions.Logging
     open Microsoft.JSInterop
     open Fun.Blazor
     open FeedViewer.Domain.Models
@@ -13,7 +14,7 @@ module ContentPage =
     open FeedViewer.Application
     open FeedViewer.UI.Components
 
-    let load (id: ChannelId, isInitial: bool, store: IShareStore, channelItems: IChannelItems) =
+    let load (id: ChannelId, isInitial: bool, store: IShareStore, channelItems: IChannelItems, logger: ILogger) =
         let offset =
             match store.FeedItems.Value with
             | LoadedFeedItemsList items -> PageUtilities.getFeedOffset (isInitial, Some items)
@@ -21,7 +22,7 @@ module ContentPage =
 
         let limit = store.Limit.Value
 
-        let newItems =
+        let itemsResult =
             match id with
             | AllUnread -> channelItems.GetByRead(false, offset, limit)
             | ReadLater -> channelItems.GetByReadLater(true, offset, limit)
@@ -31,6 +32,13 @@ module ContentPage =
             | ByChannelId channelId -> channelItems.GetByChannelId(channelId, offset, limit)
             | ByCategoryId categoryId -> channelItems.GetByCategoryId(categoryId, offset, limit)
             | BySearchString searchString -> channelItems.GetBySearchString(searchString, offset, limit)
+
+        let newItems =
+            match itemsResult with
+            | Ok items -> items
+            | Error ex ->
+                logger.LogError(ex, "Database error loading items for {ChannelId}", id)
+                []
 
         if isInitial then
             store.FeedItems.Publish(LoadedFeedItemsList newItems)
@@ -54,48 +62,73 @@ module ContentPage =
         | ReadLater -> Task.FromResult [||]
         | Starred -> Task.FromResult [||]
 
-    let openChannelLink (id: ChannelId, dataAccess: IDataAccess, linkOpeningService: ILinkOpeningService) =
+    let openChannelLink (id: ChannelId, services: IServices, logger: ILogger) =
         match id with
         | ByChannelId channelId ->
-            match dataAccess.Channels.Get channelId with
-            | Some channel ->
+            match services.DataAccess.Channels.Get channelId with
+            | Ok(Some channel) ->
                 let url = channel.Link |> Option.defaultValue channel.Url
-                linkOpeningService.OpenUrl url |> ignore
-            | _ -> ignore ()
-        | _ -> ignore ()
+                services.LinkOpeningService.OpenUrl url |> ignore
+            | Ok None -> ()
+            | Error ex -> logger.LogError(ex, "Database error getting channel Id={ChannelId} to open link", channelId)
+        | _ -> ()
 
-    let getCount (id: ChannelId, dataAccess: IDataAccess) =
+    let getCount (id: ChannelId, dataAccess: IDataAccess, logger: ILogger) =
+        let unwrap (opName: string) (res: Result<int, exn>) =
+            match res with
+            | Ok v -> v
+            | Error ex ->
+                logger.LogError(ex, "Database error during {Operation}", opName)
+                0
+
         PageUtilities.getCountFromReaders
             id
-            (fun () -> dataAccess.Channels.GetAllCount false)
-            (fun () -> dataAccess.Channels.GetReadLaterCount())
-            (fun () -> dataAccess.Channels.GetStarredCount())
-            (fun () -> dataAccess.Channels.GetAllCount true)
-            dataAccess.ChannelsGroups.GetGroupUnreadCount
-            dataAccess.Channels.GetChannelUnreadCount
-            dataAccess.Categories.GetByCategoryCount
-            dataAccess.Channels.GetSearchCount
+            (fun () -> dataAccess.Channels.GetAllCount false |> unwrap "GetAllCount(false)")
+            (fun () -> dataAccess.Channels.GetReadLaterCount() |> unwrap "GetReadLaterCount")
+            (fun () -> dataAccess.Channels.GetStarredCount() |> unwrap "GetStarredCount")
+            (fun () -> dataAccess.Channels.GetAllCount true |> unwrap "GetAllCount(true)")
+            (fun groupId ->
+                dataAccess.ChannelsGroups.GetGroupUnreadCount groupId
+                |> unwrap $"GetGroupUnreadCount({groupId})")
+            (fun channelId ->
+                dataAccess.Channels.GetChannelUnreadCount channelId
+                |> unwrap $"GetChannelUnreadCount({channelId})")
+            (fun categoryId ->
+                dataAccess.Categories.GetByCategoryCount categoryId
+                |> unwrap $"GetByCategoryCount({categoryId})")
+            (fun search -> dataAccess.Channels.GetSearchCount search |> unwrap $"GetSearchCount({search})")
 
-    let getTitle (id: ChannelId) (dataAccess: IDataAccess) (services: IServices) =
+    let getTitle (id: ChannelId) (services: IServices) (logger: ILogger) =
         let allTitle = string (services.Localizer["All"])
 
         let groupTitle =
             match id with
             | ByGroupId groupId ->
-                dataAccess.ChannelsGroups.GetById groupId
-                |> Option.map (fun group -> group.Name)
+                match services.DataAccess.ChannelsGroups.GetById groupId with
+                | Ok groupOpt -> groupOpt |> Option.map (fun group -> group.Name)
+                | Error ex ->
+                    logger.LogError(ex, "Database error getting group title for Id={GroupId}", groupId)
+                    None
             | _ -> None
 
         let channelTitle =
             match id with
-            | ByChannelId channelId -> dataAccess.Channels.Get channelId |> Option.map (fun channel -> channel.Title)
+            | ByChannelId channelId ->
+                match services.DataAccess.Channels.Get channelId with
+                | Ok channelOpt -> channelOpt |> Option.map (fun channel -> channel.Title)
+                | Error ex ->
+                    logger.LogError(ex, "Database error getting channel title for Id={ChannelId}", channelId)
+                    None
             | _ -> None
 
         let categoryTitle =
             match id with
             | ByCategoryId categoryId ->
-                dataAccess.Categories.Get categoryId
-                |> Option.map (fun category -> category.Name)
+                match services.DataAccess.Categories.Get categoryId with
+                | Ok categoryOpt -> categoryOpt |> Option.map (fun category -> category.Name)
+                | Error ex ->
+                    logger.LogError(ex, "Database error getting category title for Id={CategoryId}", categoryId)
+                    None
             | _ -> None
 
         PageUtilities.getPageTitle
@@ -121,12 +154,12 @@ module ContentPage =
         html.inject
             (fun
                 (store: IShareStore,
-                 dataAccess: IDataAccess,
                  services: IServices,
                  jsRuntime: IJSRuntime,
-                 actionHandler: IChannelItemActionHandler) ->
+                 actionHandler: IChannelItemActionHandler,
+                 logger: ILogger<IServices>) ->
                 store.CurrentChannelId.Publish id
-                load (id, true, store, dataAccess.ChannelItems)
+                load (id, true, store, services.DataAccess.ChannelItems, logger)
 
                 match id with
                 | BySearchString _ -> ()
@@ -138,20 +171,20 @@ module ContentPage =
                 | LoadedFeedItemsList items -> store.SelectedChannelItem.Publish(PageUtilities.getSelectedItem items)
                 | NotLoadedFeedItemsList -> store.SelectedChannelItem.Publish NotSelected
 
-                let title = getTitle id dataAccess services
-                let count = getCount (id, dataAccess)
+                let title = getTitle id services logger
+                let count = getCount (id, services.DataAccess, logger)
                 store.CountItems.Publish count
                 let viewModel = getViewModel title count store false
                 store.ContentPageViewModel.Publish viewModel
 
                 let loadItems channelId isInitial =
-                    load (channelId, isInitial, store, dataAccess.ChannelItems)
+                    load (channelId, isInitial, store, services.DataAccess.ChannelItems, logger)
 
                 let synchronizeChannel channelId =
                     synchronize (channelId, services.ChannelReader)
 
                 let openLink channelId =
-                    openChannelLink (channelId, dataAccess, services.LinkOpeningService)
+                    openChannelLink (channelId, services, logger)
 
                 FluentMultiSplitter'' {
                     Orientation Orientation.Horizontal
@@ -164,8 +197,8 @@ module ContentPage =
 
                         ContentPagePanels.feedListHeader
                             store
-                            dataAccess
                             services
+                            logger
                             actionHandler
                             title
                             count
@@ -173,15 +206,15 @@ module ContentPage =
                             synchronizeChannel
                             openLink
 
-                        ContentPagePanels.feedItemsPane store dataAccess services (fun () ->
+                        ContentPagePanels.feedItemsPane store services logger (fun () ->
                             loadItems store.CurrentChannelId.Value false)
                     }
 
                     FluentMultiSplitterPane'' {
                         Min "410px"
 
-                        ContentPagePanels.selectedItemHeader store dataAccess services actionHandler (fun channelId ->
-                            getCount (channelId, dataAccess))
+                        ContentPagePanels.selectedItemHeader store services logger actionHandler (fun channelId ->
+                            getCount (channelId, services.DataAccess, logger))
 
                         ContentPagePanels.selectedItemContent store jsRuntime
                     }

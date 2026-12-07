@@ -1,7 +1,9 @@
 namespace FeedViewer.Application
+open System.Diagnostics
 
 module PageUtilities =
     open System
+    open System.Diagnostics
     open FeedViewer.Domain.Models
     open FeedViewer.Data.DataAccess
     open FeedViewer.Application.Types
@@ -191,30 +193,41 @@ module PageUtilities =
         }
 
 type ChannelItemActionHandler(channelItems: FeedViewer.Data.DataAccess.IChannelItems) =
+    let logIfError (operation: string) (res: Result<unit, exn>) =
+        match res with
+        | Ok() -> ()
+        | Error ex -> Debug.WriteLine $"Database error during {operation}: {ex}"
+
     interface FeedViewer.Application.Types.IChannelItemActionHandler with
         member this.SetRead(item, isRead) =
             let state = PageUtilities.setRead item isRead
-            channelItems.SetRead(item.Id, isRead)
+            channelItems.SetRead(item.Id, isRead) |> logIfError $"SetRead({item.Id}, {isRead})"
             state
 
         member this.SetReadLater(item, isReadLater) =
             let state = PageUtilities.setReadLater item isReadLater
-            channelItems.SetReadLater(item.Id, isReadLater)
+            channelItems.SetReadLater(item.Id, isReadLater) |> logIfError $"SetReadLater({item.Id}, {isReadLater})"
             state
 
         member this.SetFavorite(item, isFavorite) =
             let state = PageUtilities.setFavorite item isFavorite
-            channelItems.SetFavorite(item.Id, isFavorite)
+            channelItems.SetFavorite(item.Id, isFavorite) |> logIfError $"SetFavorite({item.Id}, {isFavorite})"
             state
 
         member this.Delete(item) =
             let state = PageUtilities.deleteItem item
-            channelItems.SetDeleted(item.Id, true)
+            channelItems.SetDeleted(item.Id, true) |> logIfError $"SetDeleted({item.Id}, true)"
             state
 
         member this.MarkAllRead(id) =
             match id with
-            | FeedViewer.Application.Types.ByChannelId channelId -> channelItems.SetReadByChannelId(channelId, true)
-            | FeedViewer.Application.Types.ByGroupId groupId -> channelItems.SetReadByGroupId(groupId, true)
-            | FeedViewer.Application.Types.AllUnread -> channelItems.SetReadAll true
+            | FeedViewer.Application.Types.ByChannelId channelId ->
+                channelItems.SetReadByChannelId(channelId, true)
+                |> logIfError $"SetReadByChannelId({channelId}, true)"
+            | FeedViewer.Application.Types.ByGroupId groupId ->
+                channelItems.SetReadByGroupId(groupId, true)
+                |> logIfError $"SetReadByGroupId({groupId}, true)"
+            | FeedViewer.Application.Types.AllUnread ->
+                channelItems.SetReadAll true
+                |> logIfError "SetReadAll(true)"
             | _ -> ()

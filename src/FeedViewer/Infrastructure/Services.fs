@@ -16,80 +16,129 @@ open Microsoft.AspNetCore.Components
 open Microsoft.Extensions.Localization
 open FeedViewer.Domain.Models
 open FeedViewer.Data.DataAccess
+open Microsoft.Extensions.Options
 
-type Platform =
-    | Windows
-    | Linux
-    | MacOS
-    | Unknown
+// type Platform =
+//     | Windows
+//     | Linux
+//     | MacOS
+//     | Unknown
 
-type IPlatformService =
-    abstract member GetPlatform: unit -> Platform
+// type IPlatformService =
+//     abstract member GetPlatform: unit -> Platform
 
-type PlatformService() =
-    interface IPlatformService with
-        member this.GetPlatform() =
-            if RuntimeInformation.IsOSPlatform OSPlatform.Windows then
-                Windows
-            elif RuntimeInformation.IsOSPlatform OSPlatform.Linux then
-                Linux
-            elif RuntimeInformation.IsOSPlatform OSPlatform.OSX then
-                MacOS
-            else
-                Unknown
+// type PlatformService() =
+//     interface IPlatformService with
+//         member this.GetPlatform() =
+//             if RuntimeInformation.IsOSPlatform OSPlatform.Windows then
+//                 Windows
+//             elif RuntimeInformation.IsOSPlatform OSPlatform.Linux then
+//                 Linux
+//             elif RuntimeInformation.IsOSPlatform OSPlatform.OSX then
+//                 MacOS
+//             else
+//                 Unknown
 
-type IProcessService =
-    abstract member Run: command: string * arguments: string -> unit
+// type IProcessService =
+//     abstract member Run: command: string * arguments: string -> unit
 
-type ProcessService(logger: ILogger<IProcessService>) =
-    interface IProcessService with
-        member this.Run(command: string, arguments: string) =
-            try
-                let psi = new ProcessStartInfo(command)
-                psi.RedirectStandardOutput <- false
-                psi.UseShellExecute <- false
-                psi.CreateNoWindow <- false
-                psi.Arguments <- arguments
+// type ProcessService(logger: ILogger<IProcessService>) =
+//     interface IProcessService with
+//         member this.Run(command: string, arguments: string) =
+//             try
+//                 let psi = new ProcessStartInfo(command)
+//                 psi.RedirectStandardOutput <- false
+//                 psi.UseShellExecute <- false
+//                 psi.CreateNoWindow <- false
+//                 psi.Arguments <- arguments
 
-                use p = new Process()
-                p.StartInfo <- psi
-                p.Start() |> ignore
-            with ex ->
-                logger.LogError(ex, $"Error running process: {command} {arguments}")
+//                 use p = new Process()
+//                 p.StartInfo <- psi
+//                 p.Start() |> ignore
+//             with ex ->
+//                 logger.LogError(ex, $"Error running process: {command} {arguments}")
 
 module IconUtilities =
     let getExtension (fileBytes: byte array) =
         if fileBytes.Length >= 4 then
-            if fileBytes[0] = 0xFFuy && fileBytes[1] = 0xD8uy then Some ".jpg"
-            elif fileBytes[0] = 0x89uy && fileBytes[1] = 0x50uy && fileBytes[2] = 0x4Euy && fileBytes[3] = 0x47uy then Some ".png"
-            elif fileBytes[0] = 0x47uy && fileBytes[1] = 0x49uy && fileBytes[2] = 0x46uy then Some ".gif"
-            elif fileBytes[0] = 0x00uy && fileBytes[1] = 0x00uy && fileBytes[2] = 0x01uy && fileBytes[3] = 0x00uy then Some ".ico"
-            elif fileBytes[0] = 0x42uy && fileBytes[1] = 0x4Duy then Some ".bmp"
-            elif fileBytes[0] = 0x57uy && fileBytes[1] = 0x45uy && fileBytes[2] = 0x42uy && fileBytes[3] = 0x50uy then Some ".webp"
-            else None
+            if fileBytes[0] = 0xFFuy && fileBytes[1] = 0xD8uy then
+                Some ".jpg"
+            elif
+                fileBytes[0] = 0x89uy
+                && fileBytes[1] = 0x50uy
+                && fileBytes[2] = 0x4Euy
+                && fileBytes[3] = 0x47uy
+            then
+                Some ".png"
+            elif fileBytes[0] = 0x47uy && fileBytes[1] = 0x49uy && fileBytes[2] = 0x46uy then
+                Some ".gif"
+            elif
+                fileBytes[0] = 0x00uy
+                && fileBytes[1] = 0x00uy
+                && fileBytes[2] = 0x01uy
+                && fileBytes[3] = 0x00uy
+            then
+                Some ".ico"
+            elif fileBytes[0] = 0x42uy && fileBytes[1] = 0x4Duy then
+                Some ".bmp"
+            elif
+                fileBytes[0] = 0x57uy
+                && fileBytes[1] = 0x45uy
+                && fileBytes[2] = 0x42uy
+                && fileBytes[3] = 0x50uy
+            then
+                Some ".webp"
+            else
+                None
         else
             None
+
+type IProcessLauncher =
+    abstract member Start: ProcessStartInfo -> unit
+
+type ProcessLauncherService() =
+    interface IProcessLauncher with
+        member _.Start(startInfo) =
+            use proc = Process.Start(startInfo)
+            ()
 
 type ILinkOpeningService =
     abstract member OpenUrl: url: string -> unit
 
-type LinkOpeningService(platformService: IPlatformService, processService: IProcessService) =
+type LinkOpeningService(logger: ILogger<LinkOpeningService>, processLauncher: IProcessLauncher) =
+
+    let tryResolveTarget (input: string) =
+        if Path.IsPathFullyQualified(input) then
+            Some(Path.GetFullPath(input))
+        else
+            match Uri.TryCreate(input, UriKind.Absolute) with
+            | true, uri when
+                (uri.Scheme = Uri.UriSchemeHttp || uri.Scheme = Uri.UriSchemeHttps)
+                && String.IsNullOrEmpty uri.UserInfo
+                ->
+                Some(uri.AbsoluteUri)
+            | _ -> None
+
     interface ILinkOpeningService with
-        member this.OpenUrl(url: string) =
-            if String.IsNullOrEmpty url then
-                ()
+        member _.OpenUrl url =
+            if String.IsNullOrWhiteSpace url || url <> url.Trim() then
+                logger.LogWarning "Refusing to open an invalid or unsupported URL"
             else
-                match platformService.GetPlatform() with
-                | Windows -> processService.Run("cmd", $"/c start \"\" \"{url}\"")
-                | Linux -> processService.Run("xdg-open", url)
-                | MacOS -> processService.Run("open", url)
-                | _ -> ()
+                match tryResolveTarget url with
+                | Some target ->
+                    try
+                        let startInfo = ProcessStartInfo(FileName = target, UseShellExecute = true)
+                        processLauncher.Start startInfo
+                    with ex ->
+                        Debug.WriteLine ex
+                        logger.LogError(ex, "Error while opening url = {url}", url)
+                | None -> logger.LogWarning "Refusing to open an invalid or unsupported URL"
 
 type IExportImportService =
-    abstract member Export: string -> unit
-    abstract member Import: string -> unit
+    abstract member Export: string -> Result<unit, exn>
+    abstract member Import: string -> Result<unit, exn>
 
-type ExportImportService(channelGroups: IChannelGroups, channels: IChannels) =
+type ExportImportService(channelGroups: IChannelGroups, channels: IChannels, logger: ILogger<ExportImportService>) =
     interface IExportImportService with
         member this.Export(filePath: string) =
             if
@@ -97,42 +146,60 @@ type ExportImportService(channelGroups: IChannelGroups, channels: IChannels) =
                 || Path.GetExtension filePath <> ".opml"
                 || String.IsNullOrEmpty(Path.GetDirectoryName filePath)
                 || not (Directory.Exists(Path.GetDirectoryName filePath))
-                || not (channels.GetAll().Length > 0)
             then
-                ()
+                Ok()
             else
-                let getOutline (channel: Channel) =
-                    new XElement(
-                        "outline",
-                        new XAttribute("type", "rss"),
-                        new XAttribute("text", channel.Title),
-                        new XAttribute("title", channel.Title),
-                        new XAttribute("xmlUrl", channel.Url),
-                        new XAttribute("htmlUrl", defaultArg channel.Link "")
-                    )
+                match channels.GetAll(), channelGroups.GetAll() with
+                | Error ex, _ ->
+                    logger.LogError(ex, "Error getting channels for OPML export")
+                    Error ex
+                | _, Error ex ->
+                    logger.LogError(ex, "Error getting channel groups for OPML export")
+                    Error ex
+                | Ok allChannels, Ok allGroups ->
+                    if allChannels.IsEmpty then
+                        Ok()
+                    else
+                        try
+                            let getOutline (channel: Channel) =
+                                new XElement(
+                                    "outline",
+                                    new XAttribute("type", "rss"),
+                                    new XAttribute("text", channel.Title),
+                                    new XAttribute("title", channel.Title),
+                                    new XAttribute("xmlUrl", channel.Url),
+                                    new XAttribute("htmlUrl", defaultArg channel.Link "")
+                                )
 
-                let getGroupOutlines (groupId: int) =
-                    channels.GetByGroupId(Some groupId) |> List.map (fun c -> getOutline c)
+                            let getGroupOutlines (groupId: int) =
+                                allChannels
+                                |> List.filter (fun c -> c.GroupId = Some groupId)
+                                |> List.map getOutline
 
-                let getOutlines = channels.GetByGroupId None |> List.map (fun c -> getOutline c)
+                            let getOutlines =
+                                allChannels |> List.filter (fun c -> c.GroupId.IsNone) |> List.map getOutline
 
-                let getOutlineGroups =
-                    channelGroups.GetAll()
-                    |> List.map (fun g ->
-                        new XElement(
-                            "outline",
-                            new XAttribute("text", g.Name),
-                            new XAttribute("title", g.Name),
-                            getGroupOutlines g.Id
-                        ))
+                            let getOutlineGroups =
+                                allGroups
+                                |> List.map (fun g ->
+                                    new XElement(
+                                        "outline",
+                                        new XAttribute("text", g.Name),
+                                        new XAttribute("title", g.Name),
+                                        getGroupOutlines g.Id
+                                    ))
 
-                let head = new XElement("head", new XElement("title", "FeedViewer"))
-                let body = new XElement("body", getOutlineGroups, getOutlines)
+                            let head = new XElement("head", new XElement("title", "FeedViewer"))
+                            let body = new XElement("body", getOutlineGroups, getOutlines)
 
-                let doc =
-                    new XDocument(new XElement("opml", new XAttribute("version", "1.0"), head, body))
+                            let doc =
+                                new XDocument(new XElement("opml", new XAttribute("version", "1.0"), head, body))
 
-                doc.Save filePath
+                            doc.Save filePath
+                            Ok()
+                        with ex ->
+                            logger.LogError(ex, "Error saving OPML file {FilePath}", filePath)
+                            Error ex
 
         member this.Import(filePath: string) =
             if
@@ -140,62 +207,77 @@ type ExportImportService(channelGroups: IChannelGroups, channels: IChannels) =
                 || Path.GetExtension filePath <> ".opml"
                 || not (File.Exists filePath)
             then
-                ()
+                Ok()
             else
-                let doc = XDocument.Load filePath
+                try
+                    let doc = XDocument.Load filePath
 
-                let attrValue (el: XElement) (name: string) =
-                    let a = el.Attribute(XName.Get name)
-                    if isNull a then String.Empty else a.Value
+                    let attrValue (el: XElement) (name: string) =
+                        let a = el.Attribute(XName.Get name)
+                        if isNull a then String.Empty else a.Value
 
-                let importChannel (groupId: int option, channel: XElement) =
-                    let title = attrValue channel "text"
-                    let xmlUrl = attrValue channel "xmlUrl"
-                    let htmlUrl = attrValue channel "htmlUrl"
+                    let importChannel (groupId: int option, channel: XElement) =
+                        let title = attrValue channel "text"
+                        let xmlUrl = attrValue channel "xmlUrl"
+                        let htmlUrl = attrValue channel "htmlUrl"
 
-                    channels.Create(
-                        new Channel(
-                            id = 0,
-                            groupId = groupId,
-                            title = title,
-                            description = (if String.IsNullOrWhiteSpace title then None else Some title),
-                            link =
-                                (if String.IsNullOrWhiteSpace htmlUrl then
-                                     None
-                                 else
-                                     Some htmlUrl),
-                            url = (if String.IsNullOrWhiteSpace xmlUrl then "" else xmlUrl),
-                            imageUrl = None,
-                            language = None
-                        )
-                    )
-
-                let opml = doc.Element(XName.Get "opml")
-
-                if isNull opml then
-                    ()
-                else
-                    let body = opml.Element(XName.Get "body")
-
-                    if isNull body then
-                        ()
-                    else
-                        body.Elements(XName.Get "outline")
-                        |> Seq.filter (fun e ->
-                            e.Attributes() |> Seq.exists (fun a -> a.Name.LocalName = "xmlUrl") |> not)
-                        |> Seq.iter (fun group ->
-                            let groupId =
-                                channelGroups.Create(
-                                    new ChannelGroup(id = 0, name = group.Attribute(XName.Get "text").Value)
+                        match
+                            channels.Create(
+                                new Channel(
+                                    id = 0,
+                                    groupId = groupId,
+                                    title = title,
+                                    description = (if String.IsNullOrWhiteSpace title then None else Some title),
+                                    link =
+                                        (if String.IsNullOrWhiteSpace htmlUrl then
+                                             None
+                                         else
+                                             Some htmlUrl),
+                                    url = (if String.IsNullOrWhiteSpace xmlUrl then "" else xmlUrl),
+                                    imageUrl = None,
+                                    language = None
                                 )
+                            )
+                        with
+                        | Ok _ -> ()
+                        | Error ex -> logger.LogError(ex, "Error importing channel {Url}", xmlUrl)
 
-                            group.Elements(XName.Get "outline")
-                            |> Seq.filter (fun e -> e.Attribute(XName.Get "type").Value = "rss")
-                            |> Seq.iter (fun channel -> importChannel (Some groupId, channel) |> ignore))
+                    let opml = doc.Element(XName.Get "opml")
 
-                        body.Elements(XName.Get "outline")
-                        |> Seq.filter (fun e -> e.Attributes() |> Seq.exists (fun a -> a.Name.LocalName = "xmlUrl"))
-                        |> Seq.iter (fun channel -> importChannel (None, channel) |> ignore)
+                    if isNull opml then
+                        Ok()
+                    else
+                        let body = opml.Element(XName.Get "body")
+
+                        if isNull body then
+                            Ok()
+                        else
+                            body.Elements(XName.Get "outline")
+                            |> Seq.filter (fun e ->
+                                e.Attributes() |> Seq.exists (fun a -> a.Name.LocalName = "xmlUrl") |> not)
+                            |> Seq.iter (fun group ->
+                                let groupName = attrValue group "text"
+
+                                match channelGroups.Create(new ChannelGroup(id = 0, name = groupName)) with
+                                | Ok groupId ->
+                                    group.Elements(XName.Get "outline")
+                                    |> Seq.filter (fun e -> attrValue e "type" = "rss")
+                                    |> Seq.iter (fun channel -> importChannel (Some groupId, channel))
+                                | Error ex ->
+                                    logger.LogError(
+                                        ex,
+                                        "Error creating channel group {GroupName} during import",
+                                        groupName
+                                    ))
+
+                            body.Elements(XName.Get "outline")
+                            |> Seq.filter (fun e -> e.Attributes() |> Seq.exists (fun a -> a.Name.LocalName = "xmlUrl"))
+                            |> Seq.iter (fun channel -> importChannel (None, channel))
+
+                            Ok()
+                with ex ->
+                    logger.LogError(ex, "Error importing OPML file {FilePath}", filePath)
+                    Error ex
 
 type IOpenDialogService =
     abstract member OpenFile:
@@ -378,8 +460,7 @@ type IconDownloader(http: IHttpHandler, logger: ILogger<IconDownloader>) =
                     )
             }
 
-        member this.GetIconExtension(fileBytes: byte array) : string option =
-            IconUtilities.getExtension fileBytes
+        member this.GetIconExtension(fileBytes: byte array) : string option = IconUtilities.getExtension fileBytes
 
         member this.SaveIconAsync
             (iconName: string, url: string, host: Uri option, iconsDirectoryPath: string)
@@ -436,12 +517,13 @@ type ChannelReader
     interface IChannelReader with
         member this.ReadChannelAsync(channelId: int) : Async<Channel> =
             async {
-                let _channel = channels.Get channelId
-
-                if _channel.IsNone then
-                    return failwith "Channel not found"
-
-                let channel = _channel.Value
+                let channel =
+                    match channels.Get channelId with
+                    | Ok(Some ch) -> ch
+                    | Ok None -> failwith "Channel not found"
+                    | Error ex ->
+                        logger.LogError(ex, "Database error getting channel Id={ChannelId}", channelId)
+                        raise ex
 
                 let toStringOption (s: string) =
                     if String.IsNullOrWhiteSpace s then None else Some s
@@ -536,7 +618,11 @@ type ChannelReader
                                 channel.Description <- toStringOption feed.Description
                                 channel.ImageUrl <- toStringOption feed.ImageUrl
                                 channel.Language <- toStringOption feed.Language
-                                channels.Update channel |> ignore
+
+                                match channels.Update channel with
+                                | Error ex ->
+                                    logger.LogError(ex, "Database error updating channel Id={ChannelId}", channel.Id)
+                                | Ok() -> ()
 
                                 feed.Items
                                 |> Seq.map (fun x ->
@@ -557,8 +643,16 @@ type ChannelReader
                                         x.GetCategories()
                                     ))
                                 |> Seq.toList
-                                |> List.iter (fun item -> channelItems.Create item |> ignore))
-
+                                |> List.iter (fun item ->
+                                    match channelItems.Create item with
+                                    | Error ex ->
+                                        logger.LogError(
+                                            ex,
+                                            "Database error saving item '{Title}' for channel Id={ChannelId}",
+                                            item.Title,
+                                            channel.Id
+                                        )
+                                    | Ok _ -> ()))
 
                         Debug.WriteLine
                             $"End read url = {channel.Url}, ThreadId = {Thread.CurrentThread.ManagedThreadId}"
@@ -592,13 +686,18 @@ type ChannelReader
                             return None
                     }
 
-                let! results =
-                    channels.GetAll()
-                    |> Seq.map (fun c -> c.Id)
-                    |> Seq.map readChannel
-                    |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
+                match channels.GetAll() with
+                | Error ex ->
+                    logger.LogError(ex, "Database error getting all channels for sync")
+                    return [||]
+                | Ok allChannels ->
+                    let! results =
+                        allChannels
+                        |> Seq.map (fun c -> c.Id)
+                        |> Seq.map readChannel
+                        |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
 
-                return results |> Array.choose id
+                    return results |> Array.choose id
             }
 
         member this.ReadGroupAsync(groupId: int) : Async<Channel array> =
@@ -617,13 +716,18 @@ type ChannelReader
                             return None
                     }
 
-                let! results =
-                    channels.GetByGroupId(Some groupId)
-                    |> Seq.map (fun c -> c.Id)
-                    |> Seq.map readChannel
-                    |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
+                match channels.GetByGroupId(Some groupId) with
+                | Error ex ->
+                    logger.LogError(ex, "Database error getting channels for group Id={GroupId}", groupId)
+                    return [||]
+                | Ok groupChannels ->
+                    let! results =
+                        groupChannels
+                        |> Seq.map (fun c -> c.Id)
+                        |> Seq.map readChannel
+                        |> fun computations -> Async.Parallel(computations, maxDegreeOfParallelism = 4)
 
-                return results |> Array.choose id
+                    return results |> Array.choose id
             }
 
 type IServices =
@@ -635,6 +739,8 @@ type IServices =
     abstract member OpenDialogService: IOpenDialogService
     abstract member NotificationService: INotificationService
     abstract member ThemeService: IThemeService
+    abstract member DataAccess: IDataAccess
+    abstract member Options: IOptions<AppSettings>
 
 type Services
     (
@@ -645,7 +751,9 @@ type Services
         localizer: IStringLocalizer<SharedResources>,
         openDialogService: IOpenDialogService,
         notificationService: INotificationService,
-        themeService: IThemeService
+        themeService: IThemeService,
+        dataAccess: IDataAccess,
+        options: IOptions<AppSettings>
     ) =
     interface IServices with
         member this.ChannelReader = channelReader
@@ -656,3 +764,5 @@ type Services
         member this.OpenDialogService: IOpenDialogService = openDialogService
         member this.NotificationService: INotificationService = notificationService
         member this.ThemeService: IThemeService = themeService
+        member this.DataAccess: IDataAccess = dataAccess
+        member this.Options: IOptions<AppSettings> = options
