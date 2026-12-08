@@ -1,22 +1,9 @@
 namespace FeedViewer.Application
 
 module Types =
-    open Microsoft.Extensions.Localization
     open Microsoft.FluentUI.AspNetCore.Components
-    open FSharp.Data.Adaptive
     open Fun.Blazor
     open FeedViewer.Domain.Models
-    open System
-
-    type ChannelId =
-        | AllUnread
-        | ReadLater
-        | Starred
-        | RecentlyRead
-        | ByGroupId of int
-        | ByChannelId of int
-        | ByCategoryId of int
-        | BySearchString of string
 
     type SelectedChannelItem =
         | NotSelected
@@ -49,19 +36,6 @@ module Types =
           SelectedItem: SelectedChannelItem
           IsSynchronizing: bool }
 
-    type ChannelItemActionState =
-        { IsRead: bool
-          IsReadLater: bool
-          IsFavorite: bool
-          IsDeleted: bool }
-
-    type IChannelItemActionHandler =
-        abstract member SetRead: ChannelItem * bool -> ChannelItemActionState
-        abstract member SetReadLater: ChannelItem * bool -> ChannelItemActionState
-        abstract member SetFavorite: ChannelItem * bool -> ChannelItemActionState
-        abstract member Delete: ChannelItem -> ChannelItemActionState
-        abstract member MarkAllRead: ChannelId -> unit
-
     type ContentPageIcon =
         | AllUnreadIcon
         | ReadLaterIcon
@@ -75,11 +49,13 @@ module Types =
     type IShareStore with
         member store.Count = store.CreateCVal(nameof store.Count, 0)
         member store.IsMenuOpen = store.CreateCVal(nameof store.IsMenuOpen, true)
+        member store.IsLoading = store.CreateCVal(nameof store.IsLoading, false)
+        member store.IsFirstLoading = store.CreateCVal(nameof store.IsLoading, true)
         member store.Theme = store.CreateCVal(nameof store.Theme, ThemeMode.Light)
 
         member store.AccentColor = store.CreateCVal(nameof store.AccentColor, "#036ac4")
 
-        member store.LeftPaneWidth = store.CreateCVal(nameof store.LeftPaneWidth, 410)
+        member store.LeftPaneWidth = store.CreateCVal(nameof store.LeftPaneWidth, 420)
 
         member store.SelectedChannelItem =
             store.CreateCVal(nameof store.SelectedChannelItem, NotSelected)
@@ -100,7 +76,7 @@ module Types =
             store.CreateCVal(nameof store.FeedItems, NotLoadedFeedItemsList)
 
         member store.CurrentChannelId =
-            store.CreateCVal(nameof store.CurrentChannelId, AllUnread)
+            store.CreateCVal(nameof store.CurrentChannelId, FeedViewer.Infrastructure.Services.AllUnread)
 
         member store.CurrentIsRead = store.CreateCVal(nameof store.CurrentIsRead, false)
 

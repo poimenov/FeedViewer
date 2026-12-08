@@ -36,19 +36,22 @@ let ``Icon extension rejects unknown data`` () =
 
 [<Fact>]
 let ``Feed offset starts at zero for initial load`` () =
-    Assert.Equal(0, PageUtilities.getFeedOffset(true, Some [ Unchecked.defaultof<ChannelItem>; Unchecked.defaultof<ChannelItem> ]))
+    Assert.Equal(
+        0,
+        PageUtilities.getFeedOffset (true, Some [ Unchecked.defaultof<ChannelItem>; Unchecked.defaultof<ChannelItem> ])
+    )
 
 [<Fact>]
 let ``Feed offset uses loaded item count for subsequent load`` () =
     let items = [ Unchecked.defaultof<ChannelItem>; Unchecked.defaultof<ChannelItem> ]
-    Assert.Equal(2, PageUtilities.getFeedOffset(false, Some items))
+    Assert.Equal(2, PageUtilities.getFeedOffset (false, Some items))
 
 [<Fact>]
 let ``Search input enables only valid lengths`` () =
     Assert.False(PageUtilities.getSearchEnabled "")
     Assert.True(PageUtilities.getSearchEnabled "abc")
     Assert.True(PageUtilities.getSearchEnabled "rss")
-    Assert.False(PageUtilities.getSearchEnabled("x" |> Seq.replicate 36 |> String.concat ""))
+    Assert.False(PageUtilities.getSearchEnabled ("x" |> Seq.replicate 36 |> String.concat ""))
 
 [<Fact>]
 let ``HTTP URL validation accepts only absolute HTTP URLs`` () =
@@ -59,33 +62,45 @@ let ``HTTP URL validation accepts only absolute HTTP URLs`` () =
 
 [<Fact>]
 let ``Next and previous navigation stay within the item list`` () =
-    let first = ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
-    let second = ChannelItem(2L, 1, "2", "", None, None, None, None, None, false, false, false, false, None)
-    let third = ChannelItem(3L, 1, "3", "", None, None, None, None, None, false, false, false, false, None)
+    let first =
+        ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
+
+    let second =
+        ChannelItem(2L, 1, "2", "", None, None, None, None, None, false, false, false, false, None)
+
+    let third =
+        ChannelItem(3L, 1, "3", "", None, None, None, None, None, false, false, false, false, None)
+
     let items = [ first; second; third ]
 
-    Assert.Equal(Some second, PageUtilities.getNextItem(items, first))
-    Assert.Equal(Some second, PageUtilities.getPreviousItem(items, third))
+    Assert.Equal(Some second, PageUtilities.getNextItem (items, first))
+    Assert.Equal(Some second, PageUtilities.getPreviousItem (items, third))
     Assert.True(PageUtilities.getPreviousItem(items, first).IsNone)
     Assert.True(PageUtilities.getNextItem(items, third).IsNone)
 
 [<Fact>]
 let ``Delete selection chooses the next item or previous fallback`` () =
-    let first = ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
-    let second = ChannelItem(2L, 1, "2", "", None, None, None, None, None, false, false, false, false, None)
-    let third = ChannelItem(3L, 1, "3", "", None, None, None, None, None, false, false, false, false, None)
+    let first =
+        ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
+
+    let second =
+        ChannelItem(2L, 1, "2", "", None, None, None, None, None, false, false, false, false, None)
+
+    let third =
+        ChannelItem(3L, 1, "3", "", None, None, None, None, None, false, false, false, false, None)
 
     Assert.Equal(Some third, PageUtilities.getItemAfterDelete [ first; second; third ] second)
     Assert.Equal(Some second, PageUtilities.getItemAfterDelete [ first; second; third ] third)
 
 [<Fact>]
 let ``Read and favorite actions update item state`` () =
-    let item = ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
+    let item =
+        ChannelItem(1L, 1, "1", "", None, None, None, None, None, false, false, false, false, None)
 
-    let readState = PageUtilities.setRead item true
-    let favoriteState = PageUtilities.setFavorite item true
-    let readLaterState = PageUtilities.setReadLater item true
-    let deletedState = PageUtilities.deleteItem item
+    let readState = setRead item true
+    let favoriteState = setFavorite item true
+    let readLaterState = setReadLater item true
+    let deletedState = deleteItem item
 
     Assert.True(readState.IsRead)
     Assert.True(favoriteState.IsFavorite)
@@ -96,12 +111,7 @@ let ``Read and favorite actions update item state`` () =
 [<Fact>]
 let ``View model contains page state`` () =
     let viewModel =
-        PageUtilities.getViewModel
-            "Favorites"
-            4
-            (LoadedFeedItemsList [])
-            NotSelected
-            false
+        PageUtilities.getViewModel "Favorites" 4 (LoadedFeedItemsList []) NotSelected false
 
     Assert.Equal("Favorites", viewModel.Title)
     Assert.Equal(4, viewModel.Count)
@@ -110,15 +120,6 @@ let ``View model contains page state`` () =
 [<Fact>]
 let ``Page title uses context names`` () =
     let title =
-        PageUtilities.getPageTitle
-            AllUnread
-            "All"
-            "Read later"
-            "Favorites"
-            "Recently read"
-            "Search"
-            None
-            None
-            None
+        PageUtilities.getPageTitle AllUnread "All" "Read later" "Favorites" "Recently read" "Search" None None None
 
     Assert.Equal("All", title)

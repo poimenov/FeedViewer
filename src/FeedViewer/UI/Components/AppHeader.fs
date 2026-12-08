@@ -4,7 +4,6 @@ module AppHeader =
     open System
     open System.IO
     open System.Linq
-    open Microsoft.Extensions.Options
     open Microsoft.Extensions.Logging
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
@@ -161,19 +160,24 @@ module AppHeader =
 
                                                 match exportImport.Import path with
                                                 | Ok() ->
+                                                    store.IsLoading.Publish true
+
                                                     Async.StartWithContinuations(
                                                         services.ChannelReader.ReadAllChannelsAsync(),
                                                         (fun _ ->
-                                                            store.IsMenuOpen.Publish false
-                                                            store.IsMenuOpen.Publish true
-                                                            services.Navigation.NavigateTo "/channel/all"),
+                                                            store.NavMenuVersion.Publish(
+                                                                store.NavMenuVersion.Value + 1
+                                                            )
+
+                                                            services.Navigation.NavigateTo "/channel/all"
+                                                            store.IsLoading.Publish false),
                                                         (fun ex ->
                                                             logger.LogError(
                                                                 ex,
                                                                 "Error reading channels after OPML import"
                                                             )
 
-                                                            printfn "%A" ex),
+                                                            store.IsLoading.Publish false),
                                                         (fun _ -> ())
                                                     )
                                                 | Error ex ->

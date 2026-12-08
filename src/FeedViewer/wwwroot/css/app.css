@@ -306,3 +306,7 @@ fluent-dialog[fuib] fluent-dialog-body[fuib]:not([scrollable]) {
 grid-template-rows: min-content minmax(0,1fr) min-content;
 height: auto !important;
 }
+
+.icon {
+    flex-shrink: 0;
+}

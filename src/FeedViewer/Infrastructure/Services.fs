@@ -4,7 +4,6 @@ module FeedViewer.Infrastructure.Services
 open System
 open System.Diagnostics
 open System.IO
-open System.Runtime.InteropServices
 open System.Xml.Linq
 open System.Threading
 open System.Threading.Tasks
@@ -14,49 +13,10 @@ open CodeHollow.FeedReader
 open Microsoft.FluentUI.AspNetCore.Components
 open Microsoft.AspNetCore.Components
 open Microsoft.Extensions.Localization
+open Microsoft.Extensions.Options
 open FeedViewer.Domain.Models
 open FeedViewer.Data.DataAccess
-open Microsoft.Extensions.Options
 
-// type Platform =
-//     | Windows
-//     | Linux
-//     | MacOS
-//     | Unknown
-
-// type IPlatformService =
-//     abstract member GetPlatform: unit -> Platform
-
-// type PlatformService() =
-//     interface IPlatformService with
-//         member this.GetPlatform() =
-//             if RuntimeInformation.IsOSPlatform OSPlatform.Windows then
-//                 Windows
-//             elif RuntimeInformation.IsOSPlatform OSPlatform.Linux then
-//                 Linux
-//             elif RuntimeInformation.IsOSPlatform OSPlatform.OSX then
-//                 MacOS
-//             else
-//                 Unknown
-
-// type IProcessService =
-//     abstract member Run: command: string * arguments: string -> unit
-
-// type ProcessService(logger: ILogger<IProcessService>) =
-//     interface IProcessService with
-//         member this.Run(command: string, arguments: string) =
-//             try
-//                 let psi = new ProcessStartInfo(command)
-//                 psi.RedirectStandardOutput <- false
-//                 psi.UseShellExecute <- false
-//                 psi.CreateNoWindow <- false
-//                 psi.Arguments <- arguments
-
-//                 use p = new Process()
-//                 p.StartInfo <- psi
-//                 p.Start() |> ignore
-//             with ex ->
-//                 logger.LogError(ex, $"Error running process: {command} {arguments}")
 
 module IconUtilities =
     let getExtension (fileBytes: byte array) =
@@ -730,6 +690,111 @@ type ChannelReader
                     return results |> Array.choose id
             }
 
+type ChannelId =
+    | AllUnread
+    | ReadLater
+    | Starred
+    | RecentlyRead
+    | ByGroupId of int
+    | ByChannelId of int
+    | ByCategoryId of int
+    | BySearchString of string
+
+type ChannelItemActionState =
+    { IsRead: bool
+      IsReadLater: bool
+      IsFavorite: bool
+      IsDeleted: bool }
+
+type IChannelItemActionHandler =
+    abstract member SetRead: ChannelItem * bool -> ChannelItemActionState
+    abstract member SetReadLater: ChannelItem * bool -> ChannelItemActionState
+    abstract member SetFavorite: ChannelItem * bool -> ChannelItemActionState
+    abstract member Delete: ChannelItem -> ChannelItemActionState
+    abstract member MarkAllRead: ChannelId -> unit
+
+let getActionState (item: ChannelItem) =
+    { IsRead = item.IsRead
+      IsReadLater = item.IsReadLater
+      IsFavorite = item.IsFavorite
+      IsDeleted = item.IsDeleted }
+
+let setRead (item: ChannelItem) (isRead: bool) =
+    item.IsRead <- isRead
+
+    { getActionState item with
+        IsRead = isRead }
+
+let setReadLater (item: ChannelItem) (isReadLater: bool) =
+    item.IsReadLater <- isReadLater
+
+    { getActionState item with
+        IsReadLater = isReadLater }
+
+let setFavorite (item: ChannelItem) (isFavorite: bool) =
+    item.IsFavorite <- isFavorite
+
+    { getActionState item with
+        IsFavorite = isFavorite }
+
+let deleteItem (item: ChannelItem) =
+    item.IsDeleted <- true
+    item.IsRead <- true
+
+    { getActionState item with
+        IsDeleted = true
+        IsRead = true }
+
+type ChannelItemActionHandler(channelItems: IChannelItems) =
+    let logIfError (operation: string) (res: Result<unit, exn>) =
+        match res with
+        | Ok() -> ()
+        | Error ex -> Debug.WriteLine $"Database error during {operation}: {ex}"
+
+    interface IChannelItemActionHandler with
+        member this.SetRead(item, isRead) =
+            let state = setRead item isRead
+
+            channelItems.SetRead(item.Id, isRead)
+            |> logIfError $"SetRead({item.Id}, {isRead})"
+
+            state
+
+        member this.SetReadLater(item, isReadLater) =
+            let state = setReadLater item isReadLater
+
+            channelItems.SetReadLater(item.Id, isReadLater)
+            |> logIfError $"SetReadLater({item.Id}, {isReadLater})"
+
+            state
+
+        member this.SetFavorite(item, isFavorite) =
+            let state = setFavorite item isFavorite
+
+            channelItems.SetFavorite(item.Id, isFavorite)
+            |> logIfError $"SetFavorite({item.Id}, {isFavorite})"
+
+            state
+
+        member this.Delete(item) =
+            let state = deleteItem item
+
+            channelItems.SetDeleted(item.Id, true)
+            |> logIfError $"SetDeleted({item.Id}, true)"
+
+            state
+
+        member this.MarkAllRead(id) =
+            match id with
+            | ByChannelId channelId ->
+                channelItems.SetReadByChannelId(channelId, true)
+                |> logIfError $"SetReadByChannelId({channelId}, true)"
+            | ByGroupId groupId ->
+                channelItems.SetReadByGroupId(groupId, true)
+                |> logIfError $"SetReadByGroupId({groupId}, true)"
+            | AllUnread -> channelItems.SetReadAll true |> logIfError "SetReadAll(true)"
+            | _ -> ()
+
 type IServices =
     abstract member ChannelReader: IChannelReader
     abstract member LinkOpeningService: ILinkOpeningService
@@ -741,6 +806,7 @@ type IServices =
     abstract member ThemeService: IThemeService
     abstract member DataAccess: IDataAccess
     abstract member Options: IOptions<AppSettings>
+    abstract member ActionHandler: IChannelItemActionHandler
 
 type Services
     (
@@ -753,7 +819,8 @@ type Services
         notificationService: INotificationService,
         themeService: IThemeService,
         dataAccess: IDataAccess,
-        options: IOptions<AppSettings>
+        options: IOptions<AppSettings>,
+        actionHandler: IChannelItemActionHandler
     ) =
     interface IServices with
         member this.ChannelReader = channelReader
@@ -766,3 +833,4 @@ type Services
         member this.ThemeService: IThemeService = themeService
         member this.DataAccess: IDataAccess = dataAccess
         member this.Options: IOptions<AppSettings> = options
+        member this.ActionHandler: IChannelItemActionHandler = actionHandler

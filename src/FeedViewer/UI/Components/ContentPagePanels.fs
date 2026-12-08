@@ -6,7 +6,6 @@ module ContentPagePanels =
     open Microsoft.FluentUI.AspNetCore.Components
     open Microsoft.Extensions.Logging
     open Microsoft.JSInterop
-    open FSharp.Data.Adaptive
     open Fun.Blazor
     open FeedViewer.Domain.Models
     open FeedViewer.Data.DataAccess
@@ -36,7 +35,7 @@ module ContentPagePanels =
         adapt {
             let! leftPaneWidth, _ = store.LeftPaneWidth.WithSetter()
             let! searchString, setSearchString = store.SearchString.WithSetter()
-            let! synchronizeButtonDisabled, setSynchronizeButtonDisabled = cval(false).WithSetter()
+            let! isLoading, setIsLoading = store.IsLoading.WithSetter()
             let! searchEnabled, setSearchEnabled = store.SearchEnabled.WithSetter()
             let h4width = leftPaneWidth - 30
 
@@ -66,7 +65,7 @@ module ContentPagePanels =
                     "height: 100px;min-height: 100px;flex-shrink: 0;margin-bottom: 8px;padding: 8px;box-sizing: border-box;overflow: hidden;"
 
                 Orientation Orientation.Vertical
-                VerticalGap "26px"
+                VerticalGap "10px"
                 width $"{leftPaneWidth}px"
 
                 FluentStack'' {
@@ -85,6 +84,13 @@ module ContentPagePanels =
                         onclick (fun _ -> openChannelLink store.CurrentChannelId.Value)
                         $"{title} ({count})"
                     }
+                }
+
+                FluentProgressBar'' {
+                    width "100%"
+                    style' "height: 6px;"
+                    Thickness ProgressThickness.Medium
+                    Visible isLoading
                 }
 
                 FluentStack'' {
@@ -108,7 +114,7 @@ module ContentPagePanels =
                     }
 
                     FluentButton'' {
-                        Appearance ButtonAppearance.Primary
+                        Appearance ButtonAppearance.Transparent
                         IconStart(Icons.Regular.Size20.Search())
                         disabled (not searchEnabled)
                         Title(string (services.Localizer["Search"]))
@@ -129,14 +135,14 @@ module ContentPagePanels =
                         Appearance ButtonAppearance.Transparent
                         IconStart(Icons.Regular.Size20.ArrowSyncCircle())
                         Title(string (services.Localizer["Synchronize"]))
-                        disabled synchronizeButtonDisabled
+                        disabled isLoading
 
                         OnClick(fun _ ->
                             task {
-                                setSynchronizeButtonDisabled true
+                                setIsLoading true
                                 let! _ = synchronize store.CurrentChannelId.Value
-                                load store.CurrentChannelId.Value false
-                                setSynchronizeButtonDisabled false
+                                load store.CurrentChannelId.Value true
+                                setIsLoading false
                             })
                     }
                 }
@@ -316,12 +322,7 @@ module ContentPagePanels =
             }
         }
 
-    let feedItemsPane
-        (store: IShareStore)
-        (services: IServices)
-        (logger: ILogger)
-        (loadMore: unit -> unit)
-        =
+    let feedItemsPane (store: IShareStore) (services: IServices) (logger: ILogger) (loadMore: unit -> unit) =
         div {
             class' "channel-item-content"
             style' "height: calc(100% - 108px);padding: 8px;box-sizing: border-box;"

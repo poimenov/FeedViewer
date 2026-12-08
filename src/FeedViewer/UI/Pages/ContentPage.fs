@@ -13,8 +13,16 @@ module ContentPage =
     open FeedViewer.Application.Types
     open FeedViewer.Application
     open FeedViewer.UI.Components
+    open System
 
-    let load (id: ChannelId, isInitial: bool, store: IShareStore, channelItems: IChannelItems, logger: ILogger) =
+    let load
+        (
+            id: ChannelId,
+            isInitial: bool,
+            store: IShareStore,
+            channelItems: IChannelItems,
+            showError: exn * string -> unit
+        ) =
         let offset =
             match store.FeedItems.Value with
             | LoadedFeedItemsList items -> PageUtilities.getFeedOffset (isInitial, Some items)
@@ -37,11 +45,17 @@ module ContentPage =
             match itemsResult with
             | Ok items -> items
             | Error ex ->
-                logger.LogError(ex, "Database error loading items for {ChannelId}", id)
+                showError (ex, $"Database error loading items for {id}")
                 []
 
         if isInitial then
-            store.FeedItems.Publish(LoadedFeedItemsList newItems)
+            match store.SelectedChannelItem.Value with
+            | NotSelected -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
+            | Selected x ->
+                match id with
+                | AllUnread -> store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
+                | _ -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
+
         elif newItems.Count() > 0 then
             match store.FeedItems.Value with
             | LoadedFeedItemsList items -> store.FeedItems.Publish(PageUtilities.appendFeedItems false items newItems)
@@ -62,7 +76,7 @@ module ContentPage =
         | ReadLater -> Task.FromResult [||]
         | Starred -> Task.FromResult [||]
 
-    let openChannelLink (id: ChannelId, services: IServices, logger: ILogger) =
+    let openChannelLink (id: ChannelId, services: IServices, showError: exn * string -> unit) =
         match id with
         | ByChannelId channelId ->
             match services.DataAccess.Channels.Get channelId with
@@ -70,15 +84,15 @@ module ContentPage =
                 let url = channel.Link |> Option.defaultValue channel.Url
                 services.LinkOpeningService.OpenUrl url |> ignore
             | Ok None -> ()
-            | Error ex -> logger.LogError(ex, "Database error getting channel Id={ChannelId} to open link", channelId)
+            | Error ex -> showError (ex, $"Database error getting channel Id={channelId} to open link")
         | _ -> ()
 
-    let getCount (id: ChannelId, dataAccess: IDataAccess, logger: ILogger) =
+    let getCount (id: ChannelId, dataAccess: IDataAccess, showError: exn * string -> unit) =
         let unwrap (opName: string) (res: Result<int, exn>) =
             match res with
             | Ok v -> v
             | Error ex ->
-                logger.LogError(ex, "Database error during {Operation}", opName)
+                showError (ex, $"Database error during {opName}")
                 0
 
         PageUtilities.getCountFromReaders
@@ -98,7 +112,7 @@ module ContentPage =
                 |> unwrap $"GetByCategoryCount({categoryId})")
             (fun search -> dataAccess.Channels.GetSearchCount search |> unwrap $"GetSearchCount({search})")
 
-    let getTitle (id: ChannelId) (services: IServices) (logger: ILogger) =
+    let getTitle (id: ChannelId) (services: IServices) (showError: exn * string -> unit) =
         let allTitle = string (services.Localizer["All"])
 
         let groupTitle =
@@ -107,7 +121,7 @@ module ContentPage =
                 match services.DataAccess.ChannelsGroups.GetById groupId with
                 | Ok groupOpt -> groupOpt |> Option.map (fun group -> group.Name)
                 | Error ex ->
-                    logger.LogError(ex, "Database error getting group title for Id={GroupId}", groupId)
+                    showError (ex, $"Database error getting group title for Id={groupId}")
                     None
             | _ -> None
 
@@ -117,7 +131,7 @@ module ContentPage =
                 match services.DataAccess.Channels.Get channelId with
                 | Ok channelOpt -> channelOpt |> Option.map (fun channel -> channel.Title)
                 | Error ex ->
-                    logger.LogError(ex, "Database error getting channel title for Id={ChannelId}", channelId)
+                    showError (ex, $"Database error getting channel title for Id={channelId}")
                     None
             | _ -> None
 
@@ -127,7 +141,7 @@ module ContentPage =
                 match services.DataAccess.Categories.Get categoryId with
                 | Ok categoryOpt -> categoryOpt |> Option.map (fun category -> category.Name)
                 | Error ex ->
-                    logger.LogError(ex, "Database error getting category title for Id={CategoryId}", categoryId)
+                    showError (ex, $"Database error getting category title for Id={categoryId}")
                     None
             | _ -> None
 
@@ -154,12 +168,39 @@ module ContentPage =
         html.inject
             (fun
                 (store: IShareStore,
+                 hook: IComponentHook,
                  services: IServices,
                  jsRuntime: IJSRuntime,
-                 actionHandler: IChannelItemActionHandler,
                  logger: ILogger<IServices>) ->
+
+                let showError (ex: exn, message: string) =
+                    logger.LogError(ex, message)
+
+                    services.NotificationService.ShowErrorToastAsync("Error", ex.Message, Nullable<int>(), null, null)
+                    |> ignore
+
+                hook.AddInitializedTask(fun () ->
+                    task {
+                        if store.IsFirstLoading.Value then
+                            store.IsLoading.Publish true
+
+                            Async.StartWithContinuations(
+                                services.ChannelReader.ReadAllChannelsAsync(),
+                                (fun _ ->
+                                    load (id, true, store, services.DataAccess.ChannelItems, showError)
+                                    store.IsFirstLoading.Publish false
+                                    store.IsLoading.Publish false),
+                                (fun ex ->
+                                    showError (ex, "Error reading all channels on navigation initialization")
+                                    store.IsLoading.Publish false),
+                                (fun _ -> ())
+                            )
+                        else
+                            ()
+                    })
+
                 store.CurrentChannelId.Publish id
-                load (id, true, store, services.DataAccess.ChannelItems, logger)
+                load (id, true, store, services.DataAccess.ChannelItems, showError)
 
                 match id with
                 | BySearchString _ -> ()
@@ -171,20 +212,20 @@ module ContentPage =
                 | LoadedFeedItemsList items -> store.SelectedChannelItem.Publish(PageUtilities.getSelectedItem items)
                 | NotLoadedFeedItemsList -> store.SelectedChannelItem.Publish NotSelected
 
-                let title = getTitle id services logger
-                let count = getCount (id, services.DataAccess, logger)
+                let title = getTitle id services showError
+                let count = getCount (id, services.DataAccess, showError)
                 store.CountItems.Publish count
                 let viewModel = getViewModel title count store false
                 store.ContentPageViewModel.Publish viewModel
 
                 let loadItems channelId isInitial =
-                    load (channelId, isInitial, store, services.DataAccess.ChannelItems, logger)
+                    load (channelId, isInitial, store, services.DataAccess.ChannelItems, showError)
 
                 let synchronizeChannel channelId =
                     synchronize (channelId, services.ChannelReader)
 
                 let openLink channelId =
-                    openChannelLink (channelId, services, logger)
+                    openChannelLink (channelId, services, showError)
 
                 FluentMultiSplitter'' {
                     Orientation Orientation.Horizontal
@@ -193,13 +234,13 @@ module ContentPage =
 
                     FluentMultiSplitterPane'' {
                         Size $"{store.LeftPaneWidth.Value}px"
-                        Min "410px"
+                        Min "420px"
 
                         ContentPagePanels.feedListHeader
                             store
                             services
                             logger
-                            actionHandler
+                            services.ActionHandler
                             title
                             count
                             loadItems
@@ -211,10 +252,14 @@ module ContentPage =
                     }
 
                     FluentMultiSplitterPane'' {
-                        Min "410px"
+                        Min "400px"
 
-                        ContentPagePanels.selectedItemHeader store services logger actionHandler (fun channelId ->
-                            getCount (channelId, services.DataAccess, logger))
+                        ContentPagePanels.selectedItemHeader
+                            store
+                            services
+                            logger
+                            services.ActionHandler
+                            (fun channelId -> getCount (channelId, services.DataAccess, showError))
 
                         ContentPagePanels.selectedItemContent store jsRuntime
                     }
