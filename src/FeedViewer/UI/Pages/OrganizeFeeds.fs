@@ -63,6 +63,7 @@ module OrganizeFeeds =
                     let! feedGroups, setFeedGroups = store.FeedGroups.WithSetter()
                     let! selectedFeedGroup, setSelectedFeedGroup = store.SelectedFeedGroup.WithSetter()
                     let! feedChannels, setFeedChannels = store.FeedChannels.WithSetter()
+                    let! _cultureName = store.CultureName
 
                     let updateNavigation () =
                         store.NavMenuVersion.Publish(store.NavMenuVersion.Value + 1)
@@ -419,7 +420,7 @@ module OrganizeFeeds =
                                     }
 
                                     TemplateColumn'' {
-                                        width "140px"
+                                        width "175px"
 
                                         ChildContent(fun (c: Channel) ->
                                             FluentButton'' {
@@ -501,7 +502,7 @@ module OrganizeFeeds =
                                     }
 
                                     TemplateColumn'' {
-                                        width "140px"
+                                        width "155px"
 
                                         ChildContent(fun (c: Channel) ->
                                             FluentButton'' {

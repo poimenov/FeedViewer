@@ -12,6 +12,8 @@ open log4net.Config
 open Photino.Blazor
 open FeedViewer.Infrastructure
 open FeedViewer.Data
+open Microsoft.Extensions.Localization
+open FeedViewer.Domain
 
 [<STAThread>]
 [<EntryPoint>]
@@ -28,10 +30,20 @@ let main args =
     builder.Services.AddFunBlazorWasm() |> ignore
     builder.Services.AddFluentUIComponents() |> ignore
 
-    builder.Services.AddLogging(fun logging -> logging.ClearProviders().AddLog4Net() |> ignore<ILoggingBuilder>)
+    builder.Services.AddLogging(fun logging ->
+        logging.ClearProviders().AddLog4Net().AddFilter("System.Net.Http.HttpClient", LogLevel.Warning)
+        |> ignore<ILoggingBuilder>)
     |> ignore
 
     builder.Services.AddLocalization(fun options -> options.ResourcesPath <- "Resources")
+    |> ignore
+
+    builder.Services.AddTransient<IStringLocalizer<SharedResources>>(fun serviceProvider ->
+        let factory = serviceProvider.GetRequiredService<IStringLocalizerFactory>()
+        let localizer = factory.Create typeof<SharedResources>
+
+        CultureAwareStringLocalizer<SharedResources>(localizer, fun () -> AppSettings.ActiveCulture)
+        :> IStringLocalizer<SharedResources>)
     |> ignore
 
     builder.Services.AddSingleton<IConfiguration> configuration |> ignore
@@ -76,8 +88,7 @@ let main args =
     let logger = application.Services.GetRequiredService<ILogger<_>>()
     logger.LogInformation "Starting application"
     let settings = application.Services.GetRequiredService<IOptions<AppSettings>>()
-    CultureInfo.DefaultThreadCurrentCulture <- CultureInfo.GetCultureInfo settings.Value.CultureName
-    CultureInfo.DefaultThreadCurrentUICulture <- CultureInfo.GetCultureInfo settings.Value.CultureName
+    settings.Value.ApplyCulture()
 
     let minWindowWidth = 1024
     let minWindowHeight = 768

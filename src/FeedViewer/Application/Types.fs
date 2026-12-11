@@ -102,3 +102,4 @@ module Types =
         member store.SearchEnabled = store.CreateCVal(nameof store.SearchEnabled, false)
         member store.Limit = store.CreateCVal(nameof store.Limit, 50)
         member store.NavMenuVersion = store.CreateCVal(nameof store.NavMenuVersion, 0)
+        member store.CultureName = store.CreateCVal(nameof store.CultureName, "en-US")

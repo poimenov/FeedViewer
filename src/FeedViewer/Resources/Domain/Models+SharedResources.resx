@@ -143,5 +143,8 @@
     </data>
     <data name="Previous" xml:space="preserve">
         <value>Previous</value>
-    </data>                             
+    </data>  
+    <data name="Language" xml:space="preserve">
+        <value>Language</value>
+    </data>                               
 </root>

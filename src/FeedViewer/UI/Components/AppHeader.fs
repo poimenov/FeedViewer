@@ -58,6 +58,7 @@ module AppHeader =
                         adapt {
                             let! theme = store.Theme
                             let! accentColor = store.AccentColor
+                            let! cultureName = store.CultureName
 
                             let colors =
                                 [ "Blue", "#036ac4"
@@ -98,6 +99,26 @@ module AppHeader =
                                             }
 
                                             label
+                                        }
+                                }
+
+                            let languageItems =
+                                fragment {
+                                    for (languageName, culture) in [ "English", "en-US"; "Русский", "ru-RU" ] do
+                                        FluentMenuItem'' {
+                                            role MenuItemRole.Radio
+                                            checked' (cultureName = culture)
+
+                                            CheckedChanged(fun isChecked ->
+                                                task {
+                                                    if isChecked.GetValueOrDefault() then
+                                                        services.Options.Value.CultureName <- culture
+                                                        services.Options.Value.ApplyCulture()
+                                                        do! services.Options.Value.SaveAsync()
+                                                        store.CultureName.Publish culture
+                                                })
+
+                                            languageName
                                         }
                                 }
 
@@ -239,7 +260,7 @@ module AppHeader =
 
                                     FluentMenuItem'' {
                                         class' "scrollable-submenu"
-                                        MenuItems(colorItems)
+                                        MenuItems colorItems
 
                                         FluentIcon'' {
                                             slot' "start"
@@ -247,6 +268,17 @@ module AppHeader =
                                         }
 
                                         services.Localizer["AccentColor"]
+                                    }
+
+                                    FluentMenuItem''{
+                                        class' "scrollable-submenu"
+                                        MenuItems languageItems
+                                        FluentIcon'' {
+                                            slot' "start"
+                                            Value(Icons.Regular.Size20.LocalLanguage())
+                                        }
+
+                                        services.Localizer["Language"]                                        
                                     }
 
                                     FluentMenuItem'' {

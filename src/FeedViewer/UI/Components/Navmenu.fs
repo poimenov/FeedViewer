@@ -96,6 +96,7 @@ module Navmenu =
                 let! groupedChannels, ungroupedChannels = menuData
                 let! isMenuOpen, setIsMenuOpen = store.IsMenuOpen.WithSetter()
                 let! isNavCategoryExpanded, setIsNavCategoryExpanded = navCategoryExpanded.WithSetter()
+                let! _cultureName = store.CultureName
 
                 let styleWidth =
                     if isNavCategoryExpanded then

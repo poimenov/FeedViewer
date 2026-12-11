@@ -2,10 +2,13 @@ namespace FeedViewer.UI
 
 module App =
     open Microsoft.AspNetCore.Components.Web
+    open Microsoft.Extensions.Options
     open Microsoft.FluentUI.AspNetCore.Components
     open Fun.Blazor
     open Fun.Blazor.Router
+    open FeedViewer.Application.Types
     open FeedViewer.Infrastructure.Services
+    open FeedViewer.Infrastructure.AppSettings
 
     let routes =
         html.route
@@ -21,39 +24,42 @@ module App =
                routeAny (Pages.ContentPage.createContentPage AllUnread) |]
 
     let main =
-        ErrorBoundary'' {
-            ErrorContent(fun e ->
-                FluentLabel'' {
-                    style' "color: var(--colorPaletteRedForeground1);"
-                    string e
-                })
+        html.inject (fun (hook: IComponentHook, store: IShareStore, options: IOptions<AppSettings>) ->
+            hook.AddInitializedTask(fun _ -> task { store.CultureName.Publish options.Value.CultureName })
 
-            FluentToastProvider''
-            FluentMessageBarProvider''
-            FluentDialogProvider''
-            FluentTooltipProvider''
+            ErrorBoundary'' {
+                ErrorContent(fun e ->
+                    FluentLabel'' {
+                        style' "color: var(--colorPaletteRedForeground1);"
+                        string e
+                    })
 
-            div {
-                class' "app-shell"
-
-                Components.AppHeader.render
+                FluentToastProvider''
+                FluentMessageBarProvider''
+                FluentDialogProvider''
+                FluentTooltipProvider''
 
                 div {
-                    class' "main"
+                    class' "app-shell"
 
-                    Components.Navmenu.createNavigationMenu
+                    Components.AppHeader.render
 
                     div {
-                        class' "body-content"
-                        style { overflowHidden }
+                        class' "main"
+
+                        Components.Navmenu.createNavigationMenu
 
                         div {
-                            class' "content"
-                            routes
+                            class' "body-content"
+                            style { overflowHidden }
+
+                            div {
+                                class' "content"
+                                routes
+                            }
                         }
                     }
-                }
 
-                Components.AppFooter.render
-            }
-        }
+                    Components.AppFooter.render
+                }
+            })

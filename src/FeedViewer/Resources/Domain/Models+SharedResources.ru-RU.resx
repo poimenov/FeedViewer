@@ -144,4 +144,7 @@
     <data name="Previous" xml:space="preserve">
         <value>Предыдущий</value>
     </data>
+    <data name="Language" xml:space="preserve">
+        <value>Язык</value>
+    </data>
 </root>

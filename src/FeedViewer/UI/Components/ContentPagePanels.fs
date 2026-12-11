@@ -37,6 +37,7 @@ module ContentPagePanels =
             let! searchString, setSearchString = store.SearchString.WithSetter()
             let! isLoading, setIsLoading = store.IsLoading.WithSetter()
             let! searchEnabled, setSearchEnabled = store.SearchEnabled.WithSetter()
+            let! _cultureName = store.CultureName
 
             let cursorStyle =
                 match store.CurrentChannelId.Value with
@@ -158,6 +159,7 @@ module ContentPagePanels =
             let! feedItems, setFeedItems = store.FeedItems.WithSetter()
             let! selectedItem, setSelectedItem = store.SelectedChannelItem.WithSetter()
             let! currentChannelId, _ = store.CurrentChannelId.WithSetter()
+            let! _cultureName = store.CultureName
 
             div {
                 class' "top-content-panel"
@@ -329,6 +331,7 @@ module ContentPagePanels =
                 let! currentIsReadLater, _ = store.CurrentIsReadLater.WithSetter()
                 let! currentIsFavorite, _ = store.CurrentIsFavorite.WithSetter()
                 let! selectedItem, setSelectedItem = store.SelectedChannelItem.WithSetter()
+                let! _cultureName = store.CultureName
 
                 let items =
                     match feedItems with
@@ -473,6 +476,7 @@ module ContentPagePanels =
             adapt {
                 let! selectedItem, _ = store.SelectedChannelItem.WithSetter()
                 let navigation = NextPreviousNavigation(store, jsRuntime)
+                let! _cultureName = store.CultureName
 
                 let contentHtml =
                     match selectedItem with
