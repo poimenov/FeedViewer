@@ -67,6 +67,7 @@ module Navmenu =
                 |> ignore
 
             let navCategoryExpanded = cval false
+            let expandedGroupId = cval 0
             let mutable navMenuRef: FluentNav = Unchecked.defaultof<FluentNav>
 
             let getChannelsByGroup groupId =
@@ -96,6 +97,7 @@ module Navmenu =
                 let! groupedChannels, ungroupedChannels = menuData
                 let! isMenuOpen, setIsMenuOpen = store.IsMenuOpen.WithSetter()
                 let! isNavCategoryExpanded, setIsNavCategoryExpanded = navCategoryExpanded.WithSetter()
+                let! expGroupId, setExpGroupId = expandedGroupId.WithSetter()
                 let! _cultureName = store.CultureName
 
                 let styleWidth =
@@ -121,8 +123,9 @@ module Navmenu =
                                 task {
                                     if isMenuOpen then
                                         do! navMenuRef.CollapseAllCategoriesAsync()
-
-                                    setIsMenuOpen (not isMenuOpen)
+                                        setIsMenuOpen false
+                                    else
+                                        setIsMenuOpen true
                                 })
 
                             IconStart(Icons.Regular.Size20.Navigation())
@@ -181,13 +184,16 @@ module Navmenu =
                                             Tooltip group.Name
 
                                             IconRest(
-                                                if isNavCategoryExpanded then
+                                                if isNavCategoryExpanded && expGroupId = group.Id then
                                                     Icons.Regular.Size20.FolderOpen() :> Icon
                                                 else
                                                     Icons.Regular.Size20.Folder() :> Icon
                                             )
 
-                                            ExpandedChanged(fun expanded -> setIsNavCategoryExpanded expanded)
+                                            ExpandedChanged(fun expanded ->
+                                                setExpGroupId group.Id
+                                                setIsNavCategoryExpanded expanded)
+
                                             yield! getNavLinks channels
                                         })
 

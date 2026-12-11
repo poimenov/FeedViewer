@@ -52,7 +52,7 @@ module ContentPage =
             match store.SelectedChannelItem.Value with
             | NotSelected -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
             | Selected x ->
-                match id with
+                match store.CurrentChannelId.Value with
                 | AllUnread -> store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
                 | _ -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
 
@@ -181,13 +181,18 @@ module ContentPage =
 
                 hook.AddInitializedTask(fun () ->
                     task {
-                        if store.IsFirstLoading.Value then
+                        let isFirst = store.IsFirstLoading.Value
+                        let isLoading = store.IsLoading.Value
+
+                        if store.IsFirstLoading.Value && store.IsLoading.Value = false then
                             store.IsLoading.Publish true
+                            let sw = Diagnostics.Stopwatch.StartNew()
 
                             Async.StartWithContinuations(
                                 services.ChannelReader.ReadAllChannelsAsync(),
                                 (fun _ ->
                                     load (id, true, store, services.DataAccess.ChannelItems, showError)
+                                    logger.LogInformation(sprintf "Loading time: %d s" sw.Elapsed.Seconds)
                                     store.IsFirstLoading.Publish false
                                     store.IsLoading.Publish false),
                                 (fun ex ->

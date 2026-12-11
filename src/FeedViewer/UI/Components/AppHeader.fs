@@ -181,26 +181,27 @@ module AppHeader =
 
                                                 match exportImport.Import path with
                                                 | Ok() ->
-                                                    store.IsLoading.Publish true
+                                                    if store.IsLoading.Value = false then
+                                                        store.IsLoading.Publish true
 
-                                                    Async.StartWithContinuations(
-                                                        services.ChannelReader.ReadAllChannelsAsync(),
-                                                        (fun _ ->
-                                                            store.NavMenuVersion.Publish(
-                                                                store.NavMenuVersion.Value + 1
-                                                            )
+                                                        Async.StartWithContinuations(
+                                                            services.ChannelReader.ReadAllChannelsAsync(),
+                                                            (fun _ ->
+                                                                store.NavMenuVersion.Publish(
+                                                                    store.NavMenuVersion.Value + 1
+                                                                )
 
-                                                            services.Navigation.NavigateTo "/channel/all"
-                                                            store.IsLoading.Publish false),
-                                                        (fun ex ->
-                                                            logger.LogError(
-                                                                ex,
-                                                                "Error reading channels after OPML import"
-                                                            )
+                                                                services.Navigation.NavigateTo "/channel/all"
+                                                                store.IsLoading.Publish false),
+                                                            (fun ex ->
+                                                                logger.LogError(
+                                                                    ex,
+                                                                    "Error reading channels after OPML import"
+                                                                )
 
-                                                            store.IsLoading.Publish false),
-                                                        (fun _ -> ())
-                                                    )
+                                                                store.IsLoading.Publish false),
+                                                            (fun _ -> ())
+                                                        )
                                                 | Error ex ->
                                                     logger.LogError(ex, "Error importing OPML from {Path}", path)
 
@@ -270,15 +271,16 @@ module AppHeader =
                                         services.Localizer["AccentColor"]
                                     }
 
-                                    FluentMenuItem''{
+                                    FluentMenuItem'' {
                                         class' "scrollable-submenu"
                                         MenuItems languageItems
+
                                         FluentIcon'' {
                                             slot' "start"
                                             Value(Icons.Regular.Size20.LocalLanguage())
                                         }
 
-                                        services.Localizer["Language"]                                        
+                                        services.Localizer["Language"]
                                     }
 
                                     FluentMenuItem'' {
