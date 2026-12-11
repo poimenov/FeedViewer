@@ -54,8 +54,12 @@ module ContentPage =
             | Selected x ->
                 match store.CurrentChannelId.Value with
                 | AllUnread -> store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
+                | ByChannelId channelId ->
+                    if x.ChannelId = channelId then
+                        store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
+                    else
+                        store.FeedItems.Publish(LoadedFeedItemsList newItems)
                 | _ -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
-
         elif newItems.Count() > 0 then
             match store.FeedItems.Value with
             | LoadedFeedItemsList items -> store.FeedItems.Publish(PageUtilities.appendFeedItems false items newItems)
@@ -181,9 +185,6 @@ module ContentPage =
 
                 hook.AddInitializedTask(fun () ->
                     task {
-                        let isFirst = store.IsFirstLoading.Value
-                        let isLoading = store.IsLoading.Value
-
                         if store.IsFirstLoading.Value && store.IsLoading.Value = false then
                             store.IsLoading.Publish true
                             let sw = Diagnostics.Stopwatch.StartNew()
@@ -191,7 +192,14 @@ module ContentPage =
                             Async.StartWithContinuations(
                                 services.ChannelReader.ReadAllChannelsAsync(),
                                 (fun _ ->
-                                    load (id, true, store, services.DataAccess.ChannelItems, showError)
+                                    load (
+                                        store.CurrentChannelId.Value,
+                                        true,
+                                        store,
+                                        services.DataAccess.ChannelItems,
+                                        showError
+                                    )
+
                                     logger.LogInformation(sprintf "Loading time: %d s" sw.Elapsed.Seconds)
                                     store.IsFirstLoading.Publish false
                                     store.IsLoading.Publish false),
