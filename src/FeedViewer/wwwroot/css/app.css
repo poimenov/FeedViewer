@@ -332,3 +332,16 @@ height: auto !important;
     box-sizing: border-box;
     overflow: hidden;
 }
+
+.flipper {
+    position: absolute; 
+    top: 50%;
+}
+
+.content-html {
+    height: 100%;
+    overflow: auto;
+    padding: 0 10px 0 15px;
+    margin-right: 35px;
+    margin-left: 15px;
+}

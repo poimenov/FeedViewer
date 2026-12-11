@@ -31,6 +31,7 @@ module App =
             FluentToastProvider''
             FluentMessageBarProvider''
             FluentDialogProvider''
+            FluentTooltipProvider''
 
             div {
                 class' "app-shell"

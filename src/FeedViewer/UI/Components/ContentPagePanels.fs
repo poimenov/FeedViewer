@@ -13,6 +13,7 @@ module ContentPagePanels =
     open FeedViewer.Application.Types
     open FeedViewer.Application
     open FeedViewer.UI.Components.UiComponents
+    open Microsoft.Extensions.Localization
 
     let private getChannelSafe (dataAccess: IDataAccess) (logger: ILogger) (channelId: int) : Channel option =
         match dataAccess.Channels.Get channelId with
@@ -461,7 +462,11 @@ module ContentPagePanels =
             }
         }
 
-    let selectedItemContent (store: IShareStore) (jsRuntime: IJSRuntime) =
+    let selectedItemContent
+        (store: IShareStore)
+        (jsRuntime: IJSRuntime)
+        (localizer: IStringLocalizer<SharedResources>)
+        =
         div {
             class' "bottom-content-panel"
 
@@ -479,22 +484,27 @@ module ContentPagePanels =
                     style' "height: 100%;overflow: auto;"
 
                     FluentButton'' {
-                        style' "position: absolute; top: 50%;left:25px;"
+                        class' "flipper flipper-left"
+                        style' "left:15px;"
+                        Shape ButtonShape.Circular
                         disabled navigation.IsPreviousDisabled
                         IconStart(Icons.Regular.Size20.ChevronLeft())
+                        Tooltip(string localizer["Previous"])
                         OnClick(fun _ -> navigation.MoveToPrevious)
                     }
 
                     FluentButton'' {
-                        style' "position: absolute; top: 50%;right:15px;"
+                        class' "flipper flipper-right"
+                        style' "right:10px;"
+                        Shape ButtonShape.Circular
                         disabled navigation.IsNextDisabled
                         IconStart(Icons.Regular.Size20.ChevronRight())
+                        Tooltip(string localizer["Next"])
                         OnClick(fun _ -> navigation.MoveToNext)
                     }
 
                     div {
-                        style'
-                            "height: 100%;overflow: auto;padding: 0 10px 0 15px;margin-right: 30px;margin-left: 25px;"
+                        class' "content-html"
 
                         childContentRaw contentHtml
                     }

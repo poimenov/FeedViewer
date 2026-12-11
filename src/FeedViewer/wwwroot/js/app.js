@@ -1,10 +1,10 @@
 function AddKeydownHandler() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      ClickFlipper("previous");
+      ClickFlipper("flipper-left");
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      ClickFlipper("next");
+      ClickFlipper("flipper-right");
     }
   });
 }
@@ -14,14 +14,11 @@ function ClickFlipper(direction) {
   if(contentCard == null){
     return;
   }
-  var flippers = contentCard.getElementsByTagName("fluent-flipper");
-  for (var i = 0; i < flippers.length; i++) {
-    var flipper = flippers[i];
-    if (flipper.direction == direction && flipper.disabled != true) {
-      flipper.click();
-      break;
-    }
-  }
+  var flippers = contentCard.getElementsByClassName(direction);
+  if (flippers.length == 1 && !flippers[0].disabled)
+  {
+    flippers[0].click();
+  }  
 }
 
 function SetOpenLinkProvider(provider) {

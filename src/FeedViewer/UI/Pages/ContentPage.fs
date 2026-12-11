@@ -261,6 +261,6 @@ module ContentPage =
                             services.ActionHandler
                             (fun channelId -> getCount (channelId, services.DataAccess, showError))
 
-                        ContentPagePanels.selectedItemContent store jsRuntime
+                        ContentPagePanels.selectedItemContent store jsRuntime services.Localizer
                     }
                 })

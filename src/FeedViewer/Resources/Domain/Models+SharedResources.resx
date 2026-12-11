@@ -137,5 +137,11 @@
     </data>   
     <data name="FolderName" xml:space="preserve">
         <value>Folder Name</value>
-    </data>                     
+    </data>
+    <data name="Next" xml:space="preserve">
+        <value>Next</value>
+    </data>
+    <data name="Previous" xml:space="preserve">
+        <value>Previous</value>
+    </data>                             
 </root>
