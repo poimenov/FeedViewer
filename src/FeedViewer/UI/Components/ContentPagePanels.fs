@@ -33,11 +33,9 @@ module ContentPagePanels =
         (openChannelLink: ChannelId -> unit)
         =
         adapt {
-            let! leftPaneWidth, _ = store.LeftPaneWidth.WithSetter()
             let! searchString, setSearchString = store.SearchString.WithSetter()
             let! isLoading, setIsLoading = store.IsLoading.WithSetter()
             let! searchEnabled, setSearchEnabled = store.SearchEnabled.WithSetter()
-            let h4width = leftPaneWidth - 30
 
             let cursorStyle =
                 match store.CurrentChannelId.Value with
@@ -61,12 +59,11 @@ module ContentPagePanels =
                 setSearchEnabled (PageUtilities.getSearchEnabled value)
 
             FluentStack'' {
-                style'
-                    "height: 100px;min-height: 100px;flex-shrink: 0;margin-bottom: 8px;padding: 8px;box-sizing: border-box;overflow: hidden;"
+                class' "top-content-panel"
+                style' "padding-right: 45px;"
 
                 Orientation Orientation.Vertical
                 VerticalGap "10px"
-                width $"{leftPaneWidth}px"
 
                 FluentStack'' {
                     Orientation Orientation.Horizontal
@@ -79,7 +76,7 @@ module ContentPagePanels =
 
                     b {
                         style'
-                            $"width:{h4width}px;{cursorStyle};white-space: nowrap;overflow: hidden;text-overflow: ellipsis;font-weight: bold;font-size: 18px;"
+                            $"{cursorStyle};white-space: nowrap;overflow: hidden;text-overflow: ellipsis;font-weight: bold;font-size: 18px;"
 
                         onclick (fun _ -> openChannelLink store.CurrentChannelId.Value)
                         $"{title} ({count})"
@@ -162,8 +159,7 @@ module ContentPagePanels =
             let! currentChannelId, _ = store.CurrentChannelId.WithSetter()
 
             div {
-                style'
-                    "height: 100px;min-height: 100px;flex-shrink: 0;margin-bottom: 8px;padding: 8px;box-sizing: border-box;overflow: hidden;"
+                class' "top-content-panel"
 
                 match selectedItem with
                 | NotSelected -> ()
@@ -324,8 +320,7 @@ module ContentPagePanels =
 
     let feedItemsPane (store: IShareStore) (services: IServices) (logger: ILogger) (loadMore: unit -> unit) =
         div {
-            class' "channel-item-content"
-            style' "height: calc(100% - 108px);padding: 8px;box-sizing: border-box;"
+            class' "bottom-content-panel"
 
             adapt {
                 let! feedItems, _ = store.FeedItems.WithSetter()
@@ -468,8 +463,7 @@ module ContentPagePanels =
 
     let selectedItemContent (store: IShareStore) (jsRuntime: IJSRuntime) =
         div {
-            class' "channel-item-content"
-            style' "height: calc(100% - 108px);padding: 8px;box-sizing: border-box;"
+            class' "bottom-content-panel"
 
             adapt {
                 let! selectedItem, _ = store.SelectedChannelItem.WithSetter()
