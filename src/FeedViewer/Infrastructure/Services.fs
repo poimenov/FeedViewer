@@ -17,6 +17,7 @@ open Microsoft.Extensions.Options
 open FeedViewer.Domain.Models
 open FeedViewer.Data.DataAccess
 open System.Globalization
+open System.Net.Http
 
 
 module IconUtilities =
@@ -270,13 +271,17 @@ type IHttpHandler =
     abstract member LoadFromWebAsync: string -> Task<HtmlDocument option>
     abstract member GetFeedAsync: string -> Task<Feed option>
 
-type HttpHandler(logger: ILogger<IHttpHandler>) =
-    [<Literal>]
-    let USER_AGENT_HEADER_NAME = "User-Agent"
 
+
+type HttpHandler(options: IOptions<AppSettings>, logger: ILogger<IHttpHandler>) =
     [<Literal>]
     let USER_AGENT =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+    [<Literal>]
+    let USER_AGENT_HEADER_NAME = "User-Agent"
+
+    let timeout = options.Value.TimeOut
 
     interface IHttpHandler with
         member this.GetByteArrayAsync(url: string) : Task<Result<byte[], Exception>> =
@@ -286,7 +291,8 @@ type HttpHandler(logger: ILogger<IHttpHandler>) =
                         Http.AsyncRequestStream(
                             url = url,
                             headers = [| (USER_AGENT_HEADER_NAME, USER_AGENT) |],
-                            httpMethod = "GET"
+                            httpMethod = "GET",
+                            timeout = timeout
                         )
 
                     if response.StatusCode <> 200 then
@@ -303,13 +309,23 @@ type HttpHandler(logger: ILogger<IHttpHandler>) =
         member this.GetFeedUrlsFromUrlAsync(url: string) : Task<string[]> =
             async {
                 try
-                    let! feedUrls = FeedReader.GetFeedUrlsFromUrlAsync(url, true) |> Async.AwaitTask
+                    let! feedUrls =
+                        FeedReader
+                            .GetFeedUrlsFromUrlAsync(url, true)
+                            .WaitAsync(TimeSpan.FromSeconds(timeout |> int64))
+                        |> Async.AwaitTask
+
                     return feedUrls |> Seq.map (fun f -> f.Url) |> Seq.toArray
-                with ex ->
-                    logger.LogError(ex, $"Error getting feed URLs from {url}")
+                with
+                | :? TimeoutException ->
+                    logger.LogWarning("Timeout getting feed URLs from {Url}", url)
+                    return [||]
+                | ex ->
+                    logger.LogError(ex, "Error getting feed URLs from {Url}", url)
                     return [||]
             }
             |> Async.StartAsTask
+
 
         member this.LoadFromWebAsync(url: string) : Task<HtmlDocument option> =
             async {
@@ -318,7 +334,8 @@ type HttpHandler(logger: ILogger<IHttpHandler>) =
                         Http.AsyncRequestString(
                             url = url,
                             headers = [| (USER_AGENT_HEADER_NAME, USER_AGENT) |],
-                            httpMethod = "GET"
+                            httpMethod = "GET",
+                            timeout = timeout
                         )
 
                     return Some(HtmlDocument.Parse response)
@@ -331,7 +348,12 @@ type HttpHandler(logger: ILogger<IHttpHandler>) =
         member this.GetFeedAsync(url: string) : Task<Feed option> =
             async {
                 try
-                    let! response = Http.AsyncRequestString(url, headers = [| (USER_AGENT_HEADER_NAME, USER_AGENT) |])
+                    let! response =
+                        Http.AsyncRequestString(
+                            url,
+                            headers = [| (USER_AGENT_HEADER_NAME, USER_AGENT) |],
+                            timeout = timeout
+                        )
 
                     try
                         let doc = XDocument.Parse response

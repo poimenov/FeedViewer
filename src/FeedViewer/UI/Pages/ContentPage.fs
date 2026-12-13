@@ -49,23 +49,29 @@ module ContentPage =
                 []
 
         if isInitial then
-            match store.SelectedChannelItem.Value with
-            | NotSelected -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
-            | Selected x ->
-                match store.CurrentChannelId.Value with
-                | AllUnread -> store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
-                | ByChannelId channelId ->
-                    if x.ChannelId = channelId then
-                        store.FeedItems.Publish(LoadedFeedItemsList([ x ] @ newItems))
-                    else
-                        store.FeedItems.Publish(LoadedFeedItemsList newItems)
-                | _ -> store.FeedItems.Publish(LoadedFeedItemsList newItems)
-        elif newItems.Count() > 0 then
-            match store.FeedItems.Value with
-            | LoadedFeedItemsList items -> store.FeedItems.Publish(PageUtilities.appendFeedItems false items newItems)
-            | NotLoadedFeedItemsList -> store.FeedItems.Publish(PageUtilities.appendFeedItems false [] newItems)
-        else
-            ()
+            let itemsToPublish =
+                match store.SelectedChannelItem.Value, newItems with
+                | Selected x, head :: _ when x.Id <> head.Id ->
+                    match store.CurrentChannelId.Value with
+                    | AllUnread -> x :: newItems
+                    | ByChannelId channelId when x.ChannelId = channelId -> x :: newItems
+                    | _ -> newItems
+                | Selected x, [] ->
+                    match store.CurrentChannelId.Value with
+                    | AllUnread -> [ x ]
+                    | ByChannelId channelId when x.ChannelId = channelId -> [ x ]
+                    | _ -> []
+                | _ -> newItems
+
+            store.FeedItems.Publish(LoadedFeedItemsList itemsToPublish)
+
+        elif not newItems.IsEmpty then
+            let existingItems =
+                match store.FeedItems.Value with
+                | LoadedFeedItemsList items -> items
+                | NotLoadedFeedItemsList -> []
+
+            store.FeedItems.Publish(PageUtilities.appendFeedItems false existingItems newItems)
 
     let synchronize (id: ChannelId, reader: IChannelReader) : Task<Channel array> =
         match id with
@@ -183,11 +189,10 @@ module ContentPage =
                     services.NotificationService.ShowErrorToastAsync("Error", ex.Message, Nullable<int>(), null, null)
                     |> ignore
 
-                hook.AddInitializedTask(fun () ->
+                hook.AddFirstAfterRenderTask(fun () ->
                     task {
                         if store.IsFirstLoading.Value && store.IsLoading.Value = false then
                             store.IsLoading.Publish true
-                            let sw = Diagnostics.Stopwatch.StartNew()
 
                             Async.StartWithContinuations(
                                 services.ChannelReader.ReadAllChannelsAsync(),
@@ -200,7 +205,6 @@ module ContentPage =
                                         showError
                                     )
 
-                                    logger.LogInformation(sprintf "Loading time: %d s" sw.Elapsed.Seconds)
                                     store.IsFirstLoading.Publish false
                                     store.IsLoading.Publish false),
                                 (fun ex ->

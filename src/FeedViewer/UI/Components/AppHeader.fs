@@ -22,10 +22,13 @@ module AppHeader =
                  logger: ILogger<IServices>) ->
                 hook.AddInitializedTask(fun _ ->
                     task {
-                        store.Limit.Publish services.Options.Value.DefaultLimit
-                        let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
-                        store.Theme.Publish themeSettings.Mode
-                        store.AccentColor.Publish themeSettings.Color
+                        try
+                            store.Limit.Publish services.Options.Value.DefaultLimit
+                            let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
+                            store.Theme.Publish themeSettings.Mode
+                            store.AccentColor.Publish themeSettings.Color
+                        with ex ->
+                            logger.LogError(ex, "Error initializing theme settings")
                     })
 
                 header {
@@ -77,7 +80,11 @@ module AppHeader =
                                     for (label, accentHex) in colors do
                                         FluentMenuItem'' {
                                             role MenuItemRole.Radio
-                                            checked' (accentColor.ToLower() = accentHex.ToLower())
+
+                                            checked' (
+                                                not (isNull accentColor)
+                                                && accentColor.Equals(accentHex, StringComparison.OrdinalIgnoreCase)
+                                            )
 
                                             CheckedChanged(fun isChecked ->
                                                 task {

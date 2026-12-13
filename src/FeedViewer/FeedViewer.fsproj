@@ -4,9 +4,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <Version>1.0.3</Version>
     <NoDefaultLaunchSettingsFile>True</NoDefaultLaunchSettingsFile>
-    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <Tailcalls>false</Tailcalls>
     <ApplicationIcon>wwwroot/favicon.ico</ApplicationIcon>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>  
   <ItemGroup>
     <Compile Include="Infrastructure\AppSettings.fs" />
     <Compile Include="Domain\FeedExtensions.fs" />
@@ -44,19 +49,18 @@
     <PackageReference Include="Donald" Version="10.1.0" />
     <PackageReference Include="FSharp.Data" Version="8.2.0" />
     <PackageReference Include="log4net" Version="3.6.0" />
-    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.*" />
     <PackageReference Include="Microsoft.Extensions.Logging.Log4Net.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Photino.Blazor" Version="4.0.13" />
-    <PackageReference Include="Fun.Blazor.Wasm" Version="4.1.*" />
+    <PackageReference Include="Fun.Blazor.Server" Version="4.1.*" />
     <PackageReference Include="Fun.Blazor.Microsoft.Web" Version="10.0.*" />
     <PackageReference Include="Fun.Blazor.Microsoft.Authorization" Version="10.0.*" />
     <PackageReference Include="Fun.Blazor.Microsoft.FluentUI" Version="5.0.1" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="5.1.0" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components.Icons" Version="5.1.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.*" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.*" PrivateAssets="all" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
 </Project>

@@ -19,6 +19,8 @@ open FeedViewer.Domain
 [<EntryPoint>]
 let main args =
     let DATA_DIRECTORY = "DATA_DIRECTORY"
+    AppDomain.CurrentDomain.SetData("DataDirectory", AppSettings.AppDataPath)
+    Environment.SetEnvironmentVariable(DATA_DIRECTORY, AppSettings.AppDataPath)
     let builder = PhotinoBlazorAppBuilder.CreateDefault args
 
     let configuration =
@@ -27,12 +29,10 @@ let main args =
             .AddJsonFile(Path.Combine(AppSettings.AssemblyFolderPath, AppSettings.AppConfigFileName), true, true)
             .Build()
 
-    builder.Services.AddFunBlazorWasm() |> ignore
+    builder.Services.AddFunBlazorServer() |> ignore
     builder.Services.AddFluentUIComponents() |> ignore
 
-    builder.Services.AddLogging(fun logging ->
-        logging.ClearProviders().AddLog4Net().AddFilter("System.Net.Http.HttpClient", LogLevel.Warning)
-        |> ignore<ILoggingBuilder>)
+    builder.Services.AddLogging(fun logging -> logging.ClearProviders().AddLog4Net() |> ignore<ILoggingBuilder>)
     |> ignore
 
     builder.Services.AddLocalization(fun options -> options.ResourcesPath <- "Resources")
@@ -80,10 +80,6 @@ let main args =
 
     application.RootComponents.AddFunBlazor("#app", FeedViewer.UI.App.main)
     |> ignore
-
-    AppDomain.CurrentDomain.SetData("DataDirectory", AppSettings.AppDataPath)
-    Environment.SetEnvironmentVariable(DATA_DIRECTORY, AppSettings.AppDataPath)
-    FileInfo AppSettings.LogConfigPath |> XmlConfigurator.Configure |> ignore
 
     let logger = application.Services.GetRequiredService<ILogger<_>>()
     logger.LogInformation "Starting application"

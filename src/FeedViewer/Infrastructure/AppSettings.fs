@@ -50,6 +50,7 @@ type public AppSettings() =
     member val WindowHeight: int = 768 with get, set
     member val CultureName: string = "en-US" with get, set
     member val DefaultLimit: int = 50 with get, set
+    member val TimeOut: int = 30000 with get, set
     static member ActiveCulture = activeCulture
 
     static member SetActiveCulture(cultureName: string) =
