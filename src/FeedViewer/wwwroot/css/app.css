@@ -10,7 +10,7 @@ body {
     -webkit-user-select: none; /* Safari */
     -ms-user-select: none; /* IE 10 and IE 11 */
     user-select: none; /* Standard syntax */
-    cursor: default;    
+    cursor: default;
 }
 
 #app,
@@ -76,7 +76,7 @@ body {
     max-height: 200px;
     overflow-y: auto;
     overflow-x: hidden;
-    left: calc(100vw - var(--parent-width)) !important;
+    left: calc(100vw - 245px) !important;
     transform: translateX(-100%);
 }
 
@@ -280,13 +280,13 @@ footer a:hover {
     -webkit-user-select: auto; /* Safari */
     -ms-user-select: unset; /* IE 10 and IE 11 */
     user-select: auto; /* Standard syntax */
-    cursor: auto;    
-    box-sizing: border-box;     
+    cursor: auto;
+    box-sizing: border-box;
 }
 
 .bottom-content-panel img {
     max-width: 100%;
-    height: auto;    
+    height: auto;
 }
 
 .pre {
@@ -334,7 +334,7 @@ height: auto !important;
 }
 
 .flipper {
-    position: absolute; 
+    position: absolute;
     top: 50%;
 }
 
