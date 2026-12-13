@@ -20,15 +20,18 @@ module AppHeader =
                  exportImport: IExportImportService,
                  services: IServices,
                  logger: ILogger<IServices>) ->
-                hook.AddInitializedTask(fun _ ->
+                hook.AddFirstAfterRenderTask(fun _ ->
                     task {
-                        try
-                            store.Limit.Publish services.Options.Value.DefaultLimit
-                            let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
-                            store.Theme.Publish themeSettings.Mode
-                            store.AccentColor.Publish themeSettings.Color
-                        with ex ->
-                            logger.LogError(ex, "Error initializing theme settings")
+                      try
+                          let! themeSettings = services.ThemeService.GetThemeSettingsAsync()
+
+                          if not (isNull (box themeSettings)) then
+                              store.Theme.Publish themeSettings.Mode
+
+                              if not (String.IsNullOrWhiteSpace themeSettings.Color) then
+                                  store.AccentColor.Publish themeSettings.Color
+                      with ex ->
+                          logger.LogError(ex, "Error initializing theme settings")
                     })
 
                 header {

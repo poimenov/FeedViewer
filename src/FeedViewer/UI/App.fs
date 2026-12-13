@@ -25,7 +25,10 @@ module App =
 
     let main =
         html.inject (fun (hook: IComponentHook, store: IShareStore, options: IOptions<AppSettings>) ->
-            hook.AddInitializedTask(fun _ -> task { store.CultureName.Publish options.Value.CultureName })
+            hook.AddInitializedTask(fun _ ->
+              task {
+                store.Limit.Publish options.Value.DefaultLimit
+                store.CultureName.Publish options.Value.CultureName })
 
             ErrorBoundary'' {
                 ErrorContent(fun e ->

@@ -29,3 +29,26 @@ Clone the repo:
 git clone https://github.com/poimenov/FeedViewer.git
 cd FeedViewer
 ```
+### Building & Publishing
+
+Use the `build.fsx` script (requires **.NET 10 SDK**) to build `Release` packages:
+
+```bash
+dotnet fsi build.fsx <project-path> [output-path] [runtime-identifiers]
+```
+
+**Arguments:**
+* `<project-path>` — Path to `.fsproj` (required).
+* `[output-path]` — Output directory (default: `./artifacts`).
+* `[runtime-identifiers]` — Comma-separated target RIDs (default: `win-x64,linux-x64`).
+
+**Examples:**
+```bash
+# Default build (win-x64, linux-x64 -> ./artifacts)
+dotnet fsi build.fsx ./src/FeedViewer/FeedViewer.fsproj
+
+# Custom output and platforms
+dotnet fsi build.fsx ./src/FeedViewer/FeedViewer.fsproj ./dist "linux-x64,osx-x64"
+```
+
+Generates both **framework-dependent** and **self-contained** archives (`.zip` / `.tar.gz`) for each specified platform.
