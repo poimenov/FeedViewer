@@ -72,12 +72,14 @@ body {
     -webkit-text-stroke: 2px var(--colorBrandStroke2Contrast);
 }
 
-.scrollable-submenu fluent-menu-list {
+.scrollable-submenu > fluent-menu-list[slot="submenu"] {
     max-height: 200px;
     overflow-y: auto;
     overflow-x: hidden;
-    left: calc(100vw - 245px) !important;
-    transform: translateX(-100%);
+    position-area: left span-bottom;
+    position-try-fallbacks: flip-block, flip-inline;
+    inset: auto;
+    margin: 0;
 }
 
 .main {
