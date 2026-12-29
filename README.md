@@ -20,7 +20,7 @@ FeedViewer is a lightweight RSS/Atom feed reader built using [Photino](https://w
 
 ### Prerequisites
 
-[.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (or newer)
+[.NET 11.0 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (or newer)
 
 ### Installation
 
@@ -31,7 +31,7 @@ cd FeedViewer
 ```
 ### Building & Publishing
 
-Use the `build.fsx` script (requires **.NET 10 SDK**) to build `Release` packages:
+Use the `build.fsx` script (requires **.NET 11 SDK**) to build `Release` packages:
 
 ```bash
 dotnet fsi build.fsx <project-path> [output-path] [runtime-identifiers]

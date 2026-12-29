@@ -9,7 +9,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "Build: FeedViewer.fsproj",
-            "program": "${workspaceFolder}/src/FeedViewer/bin/Debug/net10.0/FeedViewer.dll",
+            "program": "${workspaceFolder}/src/FeedViewer/bin/Debug/net11.0/FeedViewer.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/FeedViewer",
             "stopAtEntry": false,
